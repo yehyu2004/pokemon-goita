@@ -7,6 +7,10 @@ import { t, getLang, setLang, cycleLang, applyStatic, LANG_NAMES } from './i18n.
 const $ = (id) => document.getElementById(id);
 const socket = io();
 let matchEndTimer = null;
+let handDeclareAutoHideTimer = null;
+let handDeclareTerminalTimer = null;
+let overlayVersion = 0;
+const HAND_DECLARE_OVERLAY_MS = 3200;
 
 const S = {
   session: JSON.parse(localStorage.getItem('pgoita') || 'null'),
@@ -50,10 +54,27 @@ function log(msg) {
   while (box.children.length > 30) box.lastChild.remove();
 }
 function showOverlay(html) {
+  overlayVersion += 1;
+  if (handDeclareAutoHideTimer) clearTimeout(handDeclareAutoHideTimer);
+  handDeclareAutoHideTimer = null;
   $('overlayCard').innerHTML = html;
   $('overlay').classList.remove('hidden');
+  return overlayVersion;
 }
-function hideOverlay() { $('overlay').classList.add('hidden'); }
+function hideOverlay() {
+  overlayVersion += 1;
+  if (handDeclareAutoHideTimer) clearTimeout(handDeclareAutoHideTimer);
+  handDeclareAutoHideTimer = null;
+  $('overlay').classList.add('hidden');
+}
+function clearTerminalOverlayTimers() {
+  if (matchEndTimer) clearTimeout(matchEndTimer);
+  if (handDeclareAutoHideTimer) clearTimeout(handDeclareAutoHideTimer);
+  if (handDeclareTerminalTimer) clearTimeout(handDeclareTerminalTimer);
+  matchEndTimer = null;
+  handDeclareAutoHideTimer = null;
+  handDeclareTerminalTimer = null;
+}
 
 // ═══ Socket ═══
 socket.on('events', (evs) => S.pendingEvents.push(...evs));
@@ -75,8 +96,7 @@ socket.on('state', (st) => {
   if (returningToLobby) {
     evs = [];
     S.pendingEvents.length = 0;
-    if (matchEndTimer) clearTimeout(matchEndTimer);
-    matchEndTimer = null;
+    clearTerminalOverlayTimers();
     S.sel = { down: null, up: null, receive: null };
     S.dealAnimating = false;
     S.terminalOverlayEventPending = false;
@@ -706,13 +726,15 @@ function onTileClick(tid) {
 function prepareAnims(evs, newView) {
   const jobs = [];
   const myS = mySeat();
+  const handDeclareIndex = evs.findIndex((ev) => ev.type === 'handDeclare');
+  const handDeclareHasTerminal = handDeclareIndex >= 0 && evs.slice(handDeclareIndex + 1).some((ev) =>
+    ev.type === 'matchEnd' || (ev.type === 'roundEnd' && ev.byHand));
   for (const ev of evs) {
     const pos = ev.seat != null ? posOfSeat(ev.seat, myS) : null;
     const playIdx = ev.seat != null && newView.plays ? newView.plays[ev.seat].length - 1 : 0;
     switch (ev.type) {
       case 'dealt':
-        if (matchEndTimer) clearTimeout(matchEndTimer);
-        matchEndTimer = null;
+        clearTerminalOverlayTimers();
         jobs.push({ run: () => { S.dealAnimating = true; render(); hideOverlay(); anim.animateDeal(myS, () => { S.dealAnimating = false; render(); }); } });
         jobs.push({ log: t('roundStart', { n: ev.round, name: seatName(ev.dealer) }) });
         break;
@@ -769,7 +791,7 @@ function prepareAnims(evs, newView) {
         jobs.push({ log: t('fiveShiLog', { name: seatName(ev.seat) }) });
         break;
       case 'handDeclare':
-        jobs.push({ run: () => showHandDeclare(ev) });
+        jobs.push({ run: () => showHandDeclare(ev, !handDeclareHasTerminal) });
         jobs.push({ log: t('handDeclLog', { name: seatName(ev.seat), shi: ev.shi, pts: ev.points }) });
         break;
       case 'tenShi':
@@ -786,8 +808,17 @@ function prepareAnims(evs, newView) {
         break;
       case 'roundEnd':
         if (ev.byHand) jobs.push({ run: () => {
-          showHandRoundEnd(ev);
-          S.terminalOverlayEventPending = false;
+          if (handDeclareHasTerminal) {
+            if (handDeclareTerminalTimer) clearTimeout(handDeclareTerminalTimer);
+            handDeclareTerminalTimer = setTimeout(() => {
+              handDeclareTerminalTimer = null;
+              if (S.view && S.view.phase === 'roundEnd') showHandRoundEnd(ev);
+              S.terminalOverlayEventPending = false;
+            }, HAND_DECLARE_OVERLAY_MS);
+          } else {
+            showHandRoundEnd(ev);
+            S.terminalOverlayEventPending = false;
+          }
         } });
         break;
       case 'matchEnd':
@@ -797,7 +828,7 @@ function prepareAnims(evs, newView) {
             matchEndTimer = null;
             if (S.view && S.view.phase === 'matchEnd') showMatchEnd(ev);
             S.terminalOverlayEventPending = false;
-          }, 1400);
+          }, handDeclareHasTerminal ? Math.max(1400, HAND_DECLARE_OVERLAY_MS) : 1400);
         } });
         break;
     }
@@ -851,15 +882,20 @@ function maybeDeclareChoice(view) {
   }
 }
 
-function showHandDeclare(ev) {
+function showHandDeclare(ev, autoHide = true) {
   sfx.declare();
   const tiles = (ev.others || []).map((tl) => `<div class="ptile" style="position:static">${tileEl(tl).outerHTML}</div>`).join('');
-  showOverlay(`
+  const shownOverlayVersion = showOverlay(`
     <h2>${t('handDeclTitle', { name: seatName(ev.seat), shi: ev.shi })}</h2>
     <p class="sub">${t('handDeclSub')}</p>
     <div class="res-tiles">${tiles || ''}</div>
     <div class="big-points">+${ev.points}</div>`);
-  setTimeout(hideOverlay, 3200);
+  if (autoHide) {
+    handDeclareAutoHideTimer = setTimeout(() => {
+      handDeclareAutoHideTimer = null;
+      if (shownOverlayVersion === overlayVersion && !$('overlay').classList.contains('hidden')) hideOverlay();
+    }, HAND_DECLARE_OVERLAY_MS);
+  }
 }
 
 function showHandRoundEnd(ev, silent = false) {
