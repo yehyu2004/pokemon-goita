@@ -272,16 +272,18 @@ function scheduleBot(room) {
   const seat = room.seats[a.seat];
   if (!seat || !seat.bot) return;
   if (room.botTimer) clearTimeout(room.botTimer);
+  const delay = 700 + Math.random() * 900;
+  const started = Date.now();
+  const action = botAction(room.game, a.seat);
+  if (!action) return;
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
-    const action = botAction(room.game, a.seat);
-    if (!action) return;
     const res = room.game.act(a.seat, action);
     if (!res.ok) { console.error('bot illegal', res.error); return; }
     room.lastActive = Date.now();
     broadcast(room, res.events);
     scheduleBot(room);
-  }, 700 + Math.random() * 900);
+  }, Math.max(0, delay - (Date.now() - started)));
 }
 
 function cleanupRooms() {

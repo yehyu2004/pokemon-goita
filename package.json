@@ -8,7 +8,8 @@
     "test": "node test/engine.test.js && node test/e2e.js",
     "test:rematch": "node test/rematch.js",
     "test:lobby": "node test/lobby.js",
-    "test:spectator": "node test/spectator.js"
+    "test:spectator": "node test/spectator.js",
+    "test:bot": "node test/bot_strength.js"
   },
   "engines": {
     "node": ">=18"

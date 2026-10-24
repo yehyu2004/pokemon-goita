@@ -26,9 +26,12 @@ async function autoAct() {
       const down = view.hand.find((t) => t.id !== up);
       if (up != null && down) action = { type: 'open', downId: down.id, upId: up };
     } else if (legal.mode === 'respond') {
-      const r = legal.receives[0];
-      const atks = legal.attacksByReceive[r] || [];
-      action = { type: 'respond', receiveId: r, upId: atks[0] ?? null };
+      if (!legal.receives.length) action = { type: 'pass' };
+      else {
+        const r = legal.receives[0];
+        const atks = legal.attacksByReceive[r] || [];
+        action = { type: 'respond', receiveId: r, upId: atks[0] ?? null };
+      }
     }
     if (action) {
       const r = await send('act', { action });

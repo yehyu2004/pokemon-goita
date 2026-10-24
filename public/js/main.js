@@ -85,6 +85,11 @@ socket.on('state', (st) => {
   S.view = st.view;
   render();
   runAnims(animJobs);
+  if (!S.spectator && st.view && st.view.awaiter && st.view.awaiter.mode === 'declareChoice'
+    && st.view.awaiter.seat === mySeat() && !document.getElementById('dcCont')
+    && !evs.some((ev) => ev.type === 'fiveShi')) {
+    maybeDeclareChoice(st.view);
+  }
   if ((startingFromLobby || isNewMatch) && S.you != null) {
     const newPartner = S.room.seats[(S.you + 2) % 4];
     if (newPartner && (!previousPartner || newPartner.name !== previousPartner.name)) {
@@ -383,7 +388,8 @@ function renderHand() {
       } else if (legal.mode === 'open' || legal.mode === 'continue') {
         if (S.sel.up === tl.id) el.classList.add('selected');
         else if (S.sel.down === tl.id) el.classList.add('sel-down');
-        else if ((legal.attacks || []).includes(tl.id) || (legal.attacksNeedDown || []).includes(tl.id)) el.classList.add('legal');
+        else if (S.sel.down != null && (legal.attacks || []).includes(tl.id)) el.classList.add('legal');
+        else if (S.sel.down != null) el.classList.add('disabled');
       } else {
         el.classList.add('disabled');
       }
@@ -439,10 +445,17 @@ function renderActionBar() {
     ok.textContent = t('play');
     ok.disabled = !(S.sel.up != null && S.sel.down != null);
     if (S.sel.down == null) ok.textContent = t('needDown');
+    else if (S.sel.up == null) ok.textContent = t('needUp');
     ok.onclick = () => {
       send('act', { action: { type: 'open', downId: S.sel.down, upId: S.sel.up } }, (r) => {
-        if (!r.ok) { toast(r.error || t('invalid')); sfx.error(); }
-        S.sel = { down: null, up: null, receive: null };
+        if (!r.ok) {
+          toast(r.error || t('invalid'));
+          sfx.error();
+          renderHand();
+          renderActionBar();
+        } else {
+          S.sel = { down: null, up: null, receive: null };
+        }
       });
     };
     btns.appendChild(ok);
@@ -462,8 +475,14 @@ function renderActionBar() {
     ok.disabled = S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
     ok.onclick = () => {
       send('act', { action: { type: 'respond', receiveId: S.sel.receive, upId: atkIds.length ? S.sel.up : null } }, (r) => {
-        if (!r.ok) { toast(r.error || t('invalid')); sfx.error(); }
-        S.sel = { down: null, up: null, receive: null };
+        if (!r.ok) {
+          toast(r.error || t('invalid'));
+          sfx.error();
+          renderHand();
+          renderActionBar();
+        } else {
+          S.sel = { down: null, up: null, receive: null };
+        }
       });
     };
     btns.appendChild(pass);
@@ -477,10 +496,19 @@ function onTileClick(tid) {
   if (!legal) return;
   sfx.click();
   if (legal.mode === 'open' || legal.mode === 'continue') {
-    if (S.sel.up === tid) S.sel.up = null;
-    else if (S.sel.down === tid) S.sel.down = null;
-    else if (S.sel.up == null && ((legal.attacks || []).includes(tid) || (legal.attacksNeedDown || []).includes(tid))) S.sel.up = tid;
-    else if (S.sel.up != null) S.sel.down = tid;
+    const attacks = legal.attacks || [];
+    if (S.sel.down === tid) {
+      S.sel.down = null;
+      S.sel.up = null;
+    } else if (S.sel.up === tid) S.sel.up = null;
+    else if (S.sel.down == null) {
+      if (attacks.includes(tid) && attacks.filter((id) => id !== tid).length === 0) {
+        toast(t('onlyAttackTile'));
+        sfx.error();
+        return;
+      }
+      S.sel.down = tid;
+    } else if (attacks.includes(tid) && tid !== S.sel.down) S.sel.up = tid;
     else { toast(t('cantAttack')); sfx.error(); return; }
   } else if (legal.mode === 'respond') {
     if (S.sel.receive === tid) { S.sel.receive = null; S.sel.up = null; }

@@ -343,11 +343,11 @@ class GoitaGame {
     return ok(this.advanceOrContinue(events));
   }
 
-  // 推進應答佇列：自動略過無合法受け的人；全員パス → 攻め方續攻
+  // 推進應答佇列：王攻め以外の無合法受けは本人にパスさせる
   advanceOrContinue(events) {
     while (this.responders.length) {
       const s = this.responders[0];
-      if (this.legalReceiveTiles(s).length === 0) {
+      if (this.legalReceiveTiles(s).length === 0 && this.attackTile.kind === 'ou') {
         this.responders.shift();
         events.push({ type: 'pass', seat: s, auto: true });
         continue;

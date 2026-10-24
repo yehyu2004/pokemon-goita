@@ -1,6 +1,7 @@
 'use strict';
 const { GoitaGame, KINDS, buildDeck } = require('../server/game');
 const { botAction } = require('../server/bot');
+const { botAction: botActionV1 } = require('./bot_v1');
 
 let seed = 12345;
 function rng() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
@@ -32,7 +33,7 @@ function randomLegalAction(g, seat) {
     return { type: 'open', downId: down.id, upId: up };
   }
   if (m === 'respond') {
-    if (rng() < 0.15 && legal.receives.length) return { type: 'pass' };
+    if (!legal.receives.length || rng() < 0.15) return { type: 'pass' };
     const r = legal.receives[Math.floor(rng() * legal.receives.length)];
     const atks = legal.attacksByReceive[r] || [];
     if (!atks.length) {
@@ -107,7 +108,7 @@ for (let gameNo = 0; gameNo < 200; gameNo++) {
       assert(false, `bot game ${gameNo}: awaiter missing`);
       break;
     }
-    const action = botAction(g, seat);
+    const action = botActionV1(g, seat);
     const res = action && g.act(seat, action);
     if (!res || !res.ok) {
       assert(false, `bot game ${gameNo}: action rejected (${res && res.error})`);
@@ -202,7 +203,7 @@ console.log('bot responder checks done');
   assert(g.lastResult.doubled === true && g.lastResult.points === 60, 'double kin agari should be 60, got ' + JSON.stringify(g.lastResult));
 }
 
-// 5) 全員無法受け → 續攻
+// 5) 非王攻めに無法受け的人要逐一自行パス
 {
   const g = new GoitaGame(() => 0.5);
   g.deal(); g.phase = 'play';
@@ -213,8 +214,15 @@ console.log('bot responder checks done');
     [{ id: 70, kind: 'shi', mon: 'pidgey' }],
   ];
   g.awaiter = { mode: 'open', seat: 0 };
-  g.act(0, { type: 'open', downId: 41, upId: 40 }); // hi attack; nobody has hi/ou
-  assert(g.awaiter.mode === 'continue' && g.awaiter.seat === 0, 'attacker should continue after all-pass, got ' + JSON.stringify(g.awaiter));
+  const opened = g.act(0, { type: 'open', downId: 41, upId: 40 }); // hi attack; nobody has hi/ou
+  assert(opened.ok && g.awaiter.mode === 'respond' && g.awaiter.seat === 1,
+    'first unable responder should be asked to pass');
+  for (const seat of [1, 2, 3]) {
+    const pass = g.act(seat, { type: 'pass' });
+    assert(pass.ok, `seat${seat} explicit pass failed: ${pass.error}`);
+  }
+  assert(g.awaiter.mode === 'continue' && g.awaiter.seat === 0,
+    'attacker should continue after every responder passes');
 }
 
 // 6) 自願パス → 下一人可受け
@@ -235,6 +243,54 @@ console.log('bot responder checks done');
   const r = g.act(2, { type: 'respond', receiveId: 100, upId: 101 });
   assert(r.ok, 'seat2 receive+attack failed: ' + r.error);
   assert(g.attackFrom === 2 && g.attackTile.id === 101, 'attack should move to seat2');
+}
+
+// 6a) 不能受け的玩家仍須自行パス
+{
+  const g = new GoitaGame(() => 0.5);
+  g.deal(); g.phase = 'play';
+  g.hands = [
+    [{ id: 120, kind: 'ba', mon: 'ponyta' }, { id: 121, kind: 'shi', mon: 'pidgey' }, { id: 122, kind: 'shi', mon: 'pidgey' }],
+    [{ id: 130, kind: 'shi', mon: 'pidgey' }],
+    [{ id: 140, kind: 'shi', mon: 'pidgey' }],
+    [{ id: 150, kind: 'shi', mon: 'pidgey' }],
+  ];
+  g.awaiter = { mode: 'open', seat: 0 };
+  const opened = g.act(0, { type: 'open', downId: 121, upId: 120 });
+  assert(opened.ok && g.awaiter.mode === 'respond' && g.awaiter.seat === 1,
+    'non-ou attack should ask first non-receiver to respond');
+  const legal = g.legalOptions(1);
+  assert(legal.receives.length === 0 && legal.canPass,
+    'no-receive response should expose an empty receive list and allow pass');
+  const action = botAction(g, 1);
+  const oldAction = botActionV1(g, 1);
+  assert(action && action.type === 'pass', 'MC bot should pass when no receive is legal');
+  assert(oldAction && oldAction.type === 'pass', 'v1 rollout bot should pass when no receive is legal');
+  const passed = g.act(1, action);
+  assert(passed.ok && passed.events.some((event) => event.type === 'pass' && event.seat === 1 && !event.auto),
+    'explicit no-receive pass should be accepted and public');
+  assert(g.awaiter.mode === 'respond' && g.awaiter.seat === 2,
+    'next player should be asked after explicit pass');
+}
+
+// 6b) 王攻め仍自動略過所有無法受け的人
+{
+  const g = new GoitaGame(() => 0.5);
+  g.deal(); g.phase = 'play';
+  g.hands = [
+    [{ id: 160, kind: 'ou', mon: 'mewtwo' }, { id: 161, kind: 'shi', mon: 'pidgey' }, { id: 162, kind: 'ou', mon: 'mew' }, { id: 163, kind: 'shi', mon: 'pidgey' }],
+    [{ id: 170, kind: 'shi', mon: 'pidgey' }],
+    [{ id: 180, kind: 'ba', mon: 'ponyta' }],
+    [{ id: 190, kind: 'hi', mon: 'charizard' }],
+  ];
+  g.awaiter = { mode: 'open', seat: 0 };
+  const opened = g.act(0, { type: 'open', downId: 161, upId: 160 });
+  const automaticPasses = opened.events.filter((event) => event.type === 'pass' && event.auto);
+  assert(opened.ok && automaticPasses.length === 3
+    && automaticPasses.map((event) => event.seat).join(',') === '1,2,3',
+  'ou attack should auto-pass all responders');
+  assert(g.awaiter.mode === 'continue' && g.awaiter.seat === 0,
+    'attacker should continue after ou auto-passes');
 }
 
 // 7) 5し → 搭檔選擇重發
