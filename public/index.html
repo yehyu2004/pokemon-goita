@@ -50,6 +50,13 @@
       </div>
     </section>
 
+    <section id="screen-discord-loading" class="screen hidden">
+      <div class="discord-loading-card">
+        <div class="loading-spinner"></div>
+        <p data-i18n="discordLoading">連接 Discord 中…</p>
+      </div>
+    </section>
+
     <!-- ═══ 大廳 ═══ -->
     <section id="screen-lobby" class="screen hidden">
       <div class="lobby-top">
@@ -58,29 +65,43 @@
           <span id="roomCode" class="room-code">----</span>
           <button id="btnCopyLink" class="btn btn-small" data-i18n="copyLink">複製邀請連結</button>
         </div>
-        <button id="btnLeaveLobby" class="btn btn-ghost" data-i18n="leave">離開</button>
-      </div>
-      <div class="seat-diamond">
-        <div class="seat-card" data-pos="top"><div class="seat-pos" data-i18n="seatTop">對面 · 隊友</div></div>
-        <div class="seat-card" data-pos="right"><div class="seat-pos" data-i18n="seatRight">右</div></div>
-        <div class="seat-card" data-pos="left"><div class="seat-pos" data-i18n="seatLeft">左</div></div>
-        <div class="seat-card" data-pos="bottom"><div class="seat-pos" data-i18n="seatYou">你</div></div>
-        <div class="diamond-center">
-          <div class="team-label team-a" data-i18n="teamMine">我方（你＋對面隊友）</div>
-          <div class="team-label team-b" data-i18n="teamOpp">對手（左右）</div>
+        <div class="lobby-top-actions">
+          <button id="btnRulesLobby" class="btn btn-ghost" data-i18n="rules">📖 玩法說明</button>
+          <button id="btnLeaveLobby" class="btn btn-ghost" data-i18n="leave">離開</button>
         </div>
       </div>
-      <div class="lobby-actions">
-        <button id="btnAddBot" class="btn btn-ghost" data-i18n="addCpu">＋ CPU 加入</button>
-        <button id="btnStart" class="btn btn-primary" disabled data-i18n="startWait">開始遊戲（需 4 人）</button>
+      <div class="member-sections">
+        <section class="member-section">
+          <h2 id="eligibleTitle"></h2>
+          <div id="playerList" class="member-list"></div>
+        </section>
+        <section class="member-section">
+          <h2 id="spectatorTitle"></h2>
+          <div id="spectatorList" class="member-list"></div>
+        </section>
+      </div>
+      <div class="lobby-controls">
+        <div class="lobby-identity">
+          <div class="rename-inline">
+            <input id="lobbyRenameInput" class="text-input" maxlength="16" autocomplete="off">
+            <button id="btnRenameLobby" class="btn btn-small" data-i18n="rename">改名</button>
+          </div>
+          <button id="btnSpectate" class="btn btn-ghost"></button>
+        </div>
+        <div class="lobby-actions">
+          <button id="btnAddBot" class="btn btn-ghost" data-i18n="addCpu">＋ CPU 加入</button>
+          <button id="btnStart" class="btn btn-primary" disabled></button>
+        </div>
+        <p id="startStatus"></p>
       </div>
     </section>
 
     <!-- ═══ 對局 ═══ -->
     <section id="screen-game" class="screen hidden">
+      <div id="spectatorBadge" class="hidden" data-i18n="spectatorBadge">觀戰中</div>
       <div id="scorebar">
         <div class="score-team team-a">
-          <div class="score-tag"><span class="score-name" data-i18n="us">我方</span><span class="score-who" data-i18n="usWho">你＋對面隊友</span></div>
+          <div class="score-tag"><span id="scoreATitle" class="score-name" data-i18n="us">我方</span><span id="scoreANames" class="score-who" data-i18n="usWho">你＋對面隊友</span></div>
           <span id="scoreA" class="score-num">0</span>
         </div>
         <div class="score-mid">
@@ -90,7 +111,7 @@
         </div>
         <div class="score-team team-b">
           <span id="scoreB" class="score-num">0</span>
-          <div class="score-tag"><span class="score-name" data-i18n="them">敵方</span><span class="score-who" data-i18n="themWho">對手兩人</span></div>
+          <div class="score-tag"><span id="scoreBTitle" class="score-name" data-i18n="them">敵方</span><span id="scoreBNames" class="score-who" data-i18n="themWho">對手兩人</span></div>
         </div>
         <div class="score-track" id="scoreTrack"></div>
       </div>
@@ -183,6 +204,13 @@
     <div id="overlay" class="hidden"><div id="overlayCard"></div></div>
     <canvas id="fx"></canvas>
     <div id="chatPanel" class="hidden">
+      <div id="chatHeader">
+        <span data-i18n="chatTitle">聊天</span>
+        <div class="rename-inline">
+          <input id="gameRenameInput" class="text-input" maxlength="16" autocomplete="off">
+          <button id="btnRenameGame" class="btn btn-small" title="Rename">✏️</button>
+        </div>
+      </div>
       <div id="chatLog"></div>
       <div class="chat-input-row"><input id="chatInput" maxlength="200" data-i18n-ph="chatPh" placeholder="說點什麼…"><button id="btnChatSend">➤</button></div>
     </div>

@@ -407,6 +407,11 @@ class GoitaGame {
   viewFor(seat) {
     const hideTile = (t) => (t ? { hidden: true } : null);
     const showTile = (t) => (t ? { ...t } : null);
+    const hand = Number.isInteger(seat) && seat >= 0 && seat < 4
+      ? this.hands[seat].map((t) => ({ ...t }))
+      : [];
+    const lastResult = this.lastResult ? { ...this.lastResult } : null;
+    if (lastResult && lastResult.down && lastResult.seat !== seat) lastResult.down = hideTile(lastResult.down);
     const showEntry = (f, s) => {
       if (!f) return null;
       const down = f.down
@@ -423,7 +428,7 @@ class GoitaGame {
       target: MATCH_TARGET,
       dealer: this.dealer,
       yourSeat: seat,
-      hand: this.hands[seat].map((t) => ({ ...t })),
+      hand,
       handCounts: this.hands.map((h) => h.length),
       field,
       plays,
@@ -433,12 +438,16 @@ class GoitaGame {
       responders: [...this.responders],
       awaiter: this.awaiter ? { ...this.awaiter } : null,
       declarations: this.declarations,
-      lastResult: this.lastResult,
+      lastResult,
       winner: this.winner,
       ouFaceUp: this.ouFaceUpCount(),
       // 行動提示（僅自己需要行動時有意義）
-      legal: this.awaiter && this.awaiter.seat === seat ? this.legalOptions(seat) : null,
+      legal: seat >= 0 && this.awaiter && this.awaiter.seat === seat ? this.legalOptions(seat) : null,
     };
+  }
+
+  spectatorView() {
+    return this.viewFor(-1);
   }
 
   legalOptions(seat) {

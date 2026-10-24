@@ -3,135 +3,71 @@ const assert = require('node:assert/strict');
 const { io } = require('socket.io-client');
 
 const port = process.env.PORT || 3102;
-const graceMs = Number(process.env.LOBBY_GRACE_MS) || 60_000;
 const clients = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function createPlayer(name) {
-  const player = {
-    name,
-    socket: io(`http://127.0.0.1:${port}`, { reconnection: false }),
-    room: null,
-    view: null,
-    you: null,
-    error: null,
-  };
-  clients.push(player);
-  player.socket.on('state', (state) => {
-    player.room = state.room;
-    player.view = state.view;
-    player.you = state.you;
-  });
-  player.socket.on('connect_error', (error) => { player.error = error.message; });
-  player.send = (event, payload = {}) => new Promise((resolve, reject) => {
-    player.socket.timeout(5000).emit(event, payload, (error, result) => {
-      if (error) reject(error);
-      else resolve(result);
-    });
-  });
-  return player;
+function player(name) {
+  const p = { name, socket: io(`http://127.0.0.1:${port}`, { reconnection: false }), room: null, view: null, you: null };
+  clients.push(p);
+  p.socket.on('state', (state) => { p.room = state.room; p.view = state.view; p.you = state.you; });
+  p.send = (event, payload = {}) => new Promise((resolve) => p.socket.emit(event, payload, resolve));
+  return p;
 }
-
-async function waitForConnect(player) {
-  if (player.socket.connected) return;
+async function connected(p) {
+  if (p.socket.connected) return;
   await new Promise((resolve, reject) => {
-    player.socket.once('connect', resolve);
-    player.socket.once('connect_error', reject);
+    p.socket.once('connect', resolve);
+    p.socket.once('connect_error', reject);
   });
 }
-
-async function waitFor(player, predicate, description, timeout = 10000) {
-  const started = Date.now();
-  while (Date.now() - started < timeout) {
-    if (player.error) throw new Error(`${player.name}: ${player.error}`);
-    if (predicate(player)) return;
-    await sleep(20);
+async function until(test, message, timeout = 10000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (test()) return;
+    await sleep(25);
   }
-  throw new Error(`Timed out waiting for ${description}: ${JSON.stringify(player.room)}`);
+  throw new Error(`Timed out: ${message}`);
 }
-
 async function run() {
-  const host = createPlayer('Host');
-  const bob = createPlayer('Bob');
-  await Promise.all([waitForConnect(host), waitForConnect(bob)]);
-
+  const host = player('Host'); const bob = player('Bob');
+  await Promise.all([connected(host), connected(bob)]);
   const created = await host.send('create', { name: host.name });
-  assert.equal(created.ok, true, 'host creates room');
   const joined = await bob.send('join', { code: created.code, name: bob.name });
-  assert.equal(joined.ok, true, 'second player joins');
-  await waitFor(host, (player) => player.room && player.room.seats[joined.seat]?.name === bob.name, 'Bob seat state');
-  assert.equal(host.room.host, created.seat);
-
+  await until(() => host.room && host.room.members.length === 2, 'two lobby members');
   host.socket.disconnect();
-  await waitFor(bob, (player) => player.room && player.room.seats[created.seat]?.connected === false, 'disconnected host retained');
-  assert.equal(bob.room.host, created.seat, 'host remains in the same seat during grace');
-  assert.equal(bob.room.seats[created.seat].name, host.name, 'disconnected host seat remains reserved');
-
-  const reconnectedHost = createPlayer('Host');
-  await waitForConnect(reconnectedHost);
-  const hostReconnect = await reconnectedHost.send('join', { code: created.code, name: host.name, token: created.token });
-  assert.equal(hostReconnect.ok, true, 'host reconnects by token during grace');
-  assert.equal(hostReconnect.seat, created.seat, 'host reconnects to the original seat');
-  await waitFor(reconnectedHost, (player) => player.room && player.room.code === created.code && player.room.seats[created.seat]?.connected, 'host reconnect state');
-  assert.equal(reconnectedHost.room.host, created.seat, 'host remains unchanged after reconnect');
-
+  await until(() => bob.room && !bob.room.members[0].connected, 'host grace state');
+  const hostAgain = player('Host');
+  await connected(hostAgain);
+  const reconnect = await hostAgain.send('join', { code: created.code, token: created.token });
+  assert.equal(reconnect.ok, true);
+  assert.equal(reconnect.seat, null);
+  await until(() => hostAgain.room && hostAgain.room.members[0].connected, 'host token reconnect');
+  assert.equal(hostAgain.room.members[0].host, true);
   bob.socket.disconnect();
-  await waitFor(reconnectedHost, (player) => player.room && player.room.seats[joined.seat]?.connected === false, 'disconnected non-host state');
-  await waitFor(
-    reconnectedHost,
-    (player) => player.room && player.room.seats[joined.seat] === null,
-    'non-host seat freed after grace',
-    graceMs + 3000,
-  );
-  assert.equal(reconnectedHost.room.host, created.seat, 'non-host expiry does not change host');
-  console.log('disconnected non-host seat freed after grace');
+  await until(() => hostAgain.room && hostAgain.room.members.length === 1, 'non-host grace expiry', 8000);
+  console.log('lobby member grace expiry passed');
 
-  reconnectedHost.socket.disconnect();
-  const soleHostReconnect = createPlayer('Host');
-  await waitForConnect(soleHostReconnect);
-  const soleHostJoin = await soleHostReconnect.send('join', { code: created.code, name: host.name, token: created.token });
-  assert.equal(soleHostJoin.ok, true, 'sole host reconnects before grace expires');
-  assert.equal(soleHostJoin.seat, created.seat, 'sole host keeps the same seat');
-  await waitFor(soleHostReconnect, (player) => player.room && player.room.code === created.code && player.room.seats[created.seat]?.connected, 'sole-host room state');
-  assert.equal(soleHostReconnect.room.host, created.seat, 'sole host remains host after reconnect');
-  console.log('sole host reconnect kept the room alive');
+  hostAgain.socket.disconnect();
+  const hostSolo = player('Host');
+  await connected(hostSolo);
+  const soloReconnect = await hostSolo.send('join', { code: created.code, token: created.token });
+  assert.equal(soloReconnect.ok, true, 'sole host room survives reconnect');
+  await until(() => hostSolo.room && hostSolo.room.members[0].connected, 'sole host reconnect');
 
-  soleHostReconnect.socket.emit('leave');
-  await sleep(50);
-
-  const starter = createPlayer('Starter');
-  const returning = createPlayer('Returning');
-  await Promise.all([waitForConnect(starter), waitForConnect(returning)]);
+  const starter = player('Starter'); const returning = player('Returning');
+  await Promise.all([connected(starter), connected(returning)]);
   const startedRoom = await starter.send('create', { name: starter.name });
-  const disconnectedPlayer = await returning.send('join', { code: startedRoom.code, name: returning.name });
-  assert.equal((await starter.send('addBot')).ok, true);
-  assert.equal((await starter.send('addBot')).ok, true);
+  const returningMember = await returning.send('join', { code: startedRoom.code, name: returning.name });
+  await starter.send('addBot'); await starter.send('addBot');
   returning.socket.disconnect();
-  await waitFor(starter, (player) => player.room && player.room.seats[disconnectedPlayer.seat]?.connected === false, 'offline seat before start');
-  assert.equal((await starter.send('start')).ok, true, 'host can start with a seated disconnected player');
-  await waitFor(starter, (player) => player.room && player.room.started && player.view, 'game started with disconnected seat');
-
-  const returningSocket = createPlayer('Returning');
-  await waitForConnect(returningSocket);
-  const gameReconnect = await returningSocket.send('join', {
-    code: startedRoom.code,
-    name: returning.name,
-    token: disconnectedPlayer.token,
-  });
-  assert.equal(gameReconnect.ok, true, 'disconnected player reconnects after the game starts');
-  assert.equal(gameReconnect.seat, disconnectedPlayer.seat);
-  await waitFor(
-    returningSocket,
-    (player) => player.room && player.room.started && player.you === disconnectedPlayer.seat && player.view,
-    'disconnected player returns to the started game',
-  );
-  console.log('start allowed a seated disconnected player; token reconnect restored the game');
-  console.log('LOBBY PASS: host reconnect, non-host expiry, sole-host retention, disconnected-seat start');
+  await until(() => starter.room && !starter.room.members[1].connected, 'offline player retained');
+  assert.equal((await starter.send('start')).ok, true, 'start includes disconnected eligible member');
+  await until(() => starter.room && starter.room.started, 'game started');
+  const returningAgain = player('Returning'); await connected(returningAgain);
+  const restored = await returningAgain.send('join', { code: startedRoom.code, token: returningMember.token });
+  assert.equal(restored.ok, true);
+  assert.equal(starter.room.seats[restored.seat].name, 'Returning');
+  assert.equal(returningAgain.you, restored.seat);
+  console.log('LOBBY PASS: member grace, host reconnect, disconnected-player start');
 }
-
-run().catch((error) => {
-  console.error('LOBBY FAIL:', error);
-  process.exitCode = 1;
-}).finally(() => {
-  for (const player of clients) player.socket.disconnect();
-});
+run().catch((error) => { console.error('LOBBY FAIL:', error); process.exitCode = 1; })
+  .finally(() => clients.forEach((p) => p.socket.disconnect()));

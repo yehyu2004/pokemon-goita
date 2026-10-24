@@ -68,6 +68,18 @@ button { font-family: inherit; }
 
 /* ═══ 首頁 ═══ */
 #screen-home { display: grid; place-items: center; }
+#screen-discord-loading { display: grid; place-items: center; }
+.discord-loading-card {
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  padding: 32px 48px; border-radius: 24px; background: rgba(255,250,240,.94);
+  border: 2px solid #f0dcb0; box-shadow: 0 18px 45px rgba(150,100,50,.24);
+  color: var(--ink); font-weight: 800;
+}
+.loading-spinner {
+  width: 36px; height: 36px; border: 4px solid #f0dcb0; border-top-color: var(--gold);
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 .home-card {
   position: relative; z-index: 1; width: 430px; padding: 34px 38px 26px;
   background: rgba(255,250,240,.92); border: 3px solid #fff;
@@ -129,34 +141,36 @@ button { font-family: inherit; }
 /* ═══ 大廳 ═══ */
 #screen-lobby { display: flex; flex-direction: column; align-items: center; padding: 26px; gap: 18px; }
 .lobby-top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.lobby-top-actions { display: flex; align-items: center; gap: 10px; }
 .room-code-box { display: flex; align-items: center; gap: 14px; background: rgba(255,250,240,.9); padding: 10px 18px; border-radius: 16px; border: 2px solid #f0dcb0; }
 .room-code-label { font-size: .8rem; color: var(--ink-soft); }
 .room-code { font-size: 1.9rem; font-weight: 900; letter-spacing: .35em; color: var(--gold); }
-.seat-diamond { position: relative; width: 760px; height: 480px; flex: none; }
-.seat-card {
-  position: absolute; width: 180px; min-height: 110px; padding: 10px 8px; box-sizing: border-box; border-radius: 20px;
-  background: rgba(255,250,240,.85); border: 2.5px dashed #e0c896;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  cursor: pointer; transition: all .25s;
-}
-.seat-card:hover { border-color: var(--gold); background: #fff8e8; }
-.seat-card[data-pos="bottom"] { left: 290px; bottom: 10px; }
-.seat-card[data-pos="right"] { right: 10px; top: 185px; }
-.seat-card[data-pos="top"] { left: 290px; top: 10px; }
-.seat-card[data-pos="left"] { left: 10px; top: 185px; }
-.seat-card.filled { border-style: solid; cursor: default; }
-.seat-card.team-a { border-color: var(--teama); box-shadow: 0 0 24px rgba(56,169,224,.2); }
-.seat-card.team-b { border-color: var(--teamb); box-shadow: 0 0 24px rgba(255,125,156,.2); }
-.seat-pos { font-size: .7rem; color: var(--ink-soft); }
-.seat-name { font-size: 1.05rem; font-weight: 800; }
-.seat-tag { font-size: .68rem; padding: 2px 10px; border-radius: 999px; background: #f0e6d0; color: var(--ink); }
-.seat-tag.host { background: var(--gold); color: #5a3a00; font-weight: 800; }
-.seat-tag.cpu { background: #c9d8f0; }
-.diamond-center { position: absolute; left: 290px; top: 190px; width: 180px; height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.team-label { font-size: .8rem; font-weight: 800; padding: 4px 14px; border-radius: 999px; }
-.team-label.team-a { background: rgba(56,169,224,.15); color: var(--teama); }
-.team-label.team-b { background: rgba(255,125,156,.15); color: var(--teamb); }
+.member-sections { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: min(920px, 100%); }
+.member-section { min-height: 220px; padding: 18px; border-radius: 20px; background: rgba(255,250,240,.88); border: 2px solid #f0dcb0; }
+.member-section h2 { margin: 0 0 12px; font-size: 1rem; color: var(--ink); }
+.member-list { display: flex; flex-direction: column; gap: 8px; }
+.member-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.8); }
+.member-name { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; font-weight: 800; }
+.member-spacer { flex: 1 1 0; }
+.member-tags { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; flex-wrap: wrap; gap: 5px; }
+.member-tag { padding: 2px 8px; border-radius: 999px; background: #f0e6d0; color: var(--ink); font-size: .68rem; }
+.member-tag.host { background: var(--gold); color: #5a3a00; font-weight: 800; }
+.member-tag.cpu { background: #c9d8f0; }
+.member-row.offline { opacity: .65; }
+.member-remove { flex: 0 0 auto; }
+.lobby-controls { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.lobby-identity { display: flex; align-items: center; gap: 10px; }
+.rename-inline { display: flex; align-items: center; gap: 6px; }
+.rename-inline .text-input { min-width: 0; width: 190px; padding: 8px 10px; }
 .lobby-actions { display: flex; gap: 14px; }
+#startStatus { margin: 0; color: var(--ink-soft); font-size: .8rem; }
+#spectatorBadge {
+  position: absolute; top: 18px; right: 26px; z-index: 40; padding: 8px 16px;
+  border-radius: 999px; background: rgba(90,70,50,.9); color: #fff8e8; font-weight: 900;
+}
+#chatHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; font-weight: 800; }
+#chatHeader .rename-inline .text-input { width: 120px; padding: 6px 8px; }
+#chatHeader .btn-small { padding: 5px 8px; }
 
 /* ═══ 對局畫面 ═══ */
 #scorebar {

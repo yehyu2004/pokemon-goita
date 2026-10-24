@@ -11,17 +11,20 @@ let matchEndTimer = null;
 const S = {
   session: JSON.parse(localStorage.getItem('pgoita') || 'null'),
   you: null,
+  me: null,
+  spectator: false,
   room: null,
   view: null,
   sel: { down: null, up: null, receive: null },
   pendingEvents: [],
   dealAnimating: false,
   discord: null,
+  discordLoading: false,
   chatOpen: false,
 };
 
 const saveSession = () => localStorage.setItem('pgoita', JSON.stringify(S.session));
-const mySeat = () => (S.session && typeof S.session.seat === 'number' ? S.session.seat : S.you ?? 0);
+const mySeat = () => (S.spectator ? 0 : (typeof S.you === 'number' ? S.you : 0));
 const seatName = (s) => (S.room && S.room.seats[s] ? S.room.seats[s].name : `P${s + 1}`);
 const myTeam = () => (mySeat() % 2 === 0 ? 0 : 1);
 const L = () => getLang();
@@ -61,6 +64,7 @@ socket.on('events', (evs) => S.pendingEvents.push(...evs));
 socket.on('state', (st) => {
   const previousSeat = mySeat();
   const previousPartner = S.room && S.room.seats[(previousSeat + 2) % 4];
+  const startingFromLobby = !!S.room && !S.view && !!st.view;
   const returningToLobby = !!S.view && !st.view;
   let evs = S.pendingEvents.splice(0);
   if (returningToLobby) {
@@ -73,24 +77,26 @@ socket.on('state', (st) => {
     hideOverlay();
     $('gameLog').innerHTML = '';
   }
-  if (typeof st.you === 'number') {
-    S.you = st.you;
-    if (S.session) {
-      S.session.seat = st.you;
-      saveSession();
-    }
+  S.you = typeof st.you === 'number' ? st.you : null;
+  S.me = Number.isInteger(st.me) ? st.me : null;
+  S.spectator = !!st.spectator;
+  if (S.session) {
+    S.session.seat = S.you;
+    S.session.me = S.me;
+    saveSession();
   }
   const isNewMatch = S.view && S.view.phase === 'matchEnd' && evs.some((ev) => ev.type === 'dealt');
   S.room = st.room;
+  if (S.discordLoading && S.discord) S.discordLoading = false;
   if (isNewMatch) $('gameLog').innerHTML = '';
   const animJobs = st.view ? prepareAnims(evs, st.view) : [];
   S.view = st.view;
   render();
   runAnims(animJobs);
-  if (isNewMatch && previousPartner) {
-    const newPartner = S.room.seats[(mySeat() + 2) % 4];
-    if (newPartner && newPartner.name !== previousPartner.name) {
-      toast(t('shufflePartnerToast', { name: newPartner.name }));
+  if ((startingFromLobby || isNewMatch) && S.you != null) {
+    const newPartner = S.room.seats[(S.you + 2) % 4];
+    if (newPartner && (!previousPartner || newPartner.name !== previousPartner.name)) {
+      toast(t('teamAssignedToast', { name: newPartner.name }));
     }
   }
 });
@@ -106,6 +112,13 @@ socket.on('connect', () => {
 });
 
 function send(ev, payload, cb) { socket.emit(ev, payload, cb || (() => {})); }
+function renameFrom(inputId) {
+  send('rename', { name: $(inputId).value }, (result) => {
+    if (!result.ok) return toast(result.error || t('renameFail'));
+    if (S.session) { S.session.name = result.name; saveSession(); }
+    toast(t('renamed'));
+  });
+}
 
 // ═══ 首頁 ═══
 function bindHome() {
@@ -120,8 +133,9 @@ function bindHome() {
     sfx.unlock(); sfx.click();
     send('create', { name }, (r) => {
       if (!r.ok) return toast(r.error || t('createFail'));
-      S.session = { name, code: r.code, seat: r.seat, token: r.token };
-      S.you = r.seat;
+      S.session = { name, code: r.code, seat: r.seat, token: r.token, me: r.me };
+      S.you = typeof r.seat === 'number' ? r.seat : null;
+      S.me = r.me;
       saveSession(); setRoomUrl(r.code); render();
     });
   };
@@ -132,8 +146,9 @@ function bindHome() {
     sfx.unlock(); sfx.click();
     send('join', { code, name, token: S.session && S.session.code === code ? S.session.token : null }, (r) => {
       if (!r.ok) return toast(r.error || t('joinFail'));
-      S.session = { name, code: r.code, seat: r.seat, token: r.token };
-      S.you = r.seat;
+      S.session = { name, code: r.code, seat: r.seat, token: r.token, me: r.me };
+      S.you = typeof r.seat === 'number' ? r.seat : null;
+      S.me = r.me;
       saveSession(); setRoomUrl(r.code); render();
     });
   };
@@ -158,54 +173,72 @@ function renderLobby() {
   $('btnLeaveLobby').onclick = () => {
     send('leave', {});
     S.session = null; S.you = null; saveSession();
-    S.room = null; S.view = null;
+    S.me = null; S.spectator = false; S.room = null; S.view = null;
     history.replaceState(null, '', location.pathname);
     render();
   };
-
-  const positions = ['bottom', 'right', 'top', 'left'];
-  for (let offset = 0; offset < positions.length; offset++) {
-    const s = (mySeat() + offset) % 4;
-    const card = document.querySelector(`.seat-card[data-pos="${positions[offset]}"]`);
-    card.dataset.seat = s;
-    const p = S.room.seats[s];
-    card.className = 'seat-card' + (p ? ' filled' : '') + (offset % 2 === 0 ? ' team-a' : ' team-b');
-    const posEl = card.querySelector('.seat-pos');
-    const posLabel = posEl ? posEl.outerHTML : '';
-    card.innerHTML = posLabel;
-    if (p) {
-      const nm = document.createElement('div');
-      nm.className = 'seat-name';
-      nm.textContent = p.name + (p.connected ? '' : t('offline'));
-      card.appendChild(nm);
-      const tag = document.createElement('div');
-      tag.className = 'seat-tag' + (s === S.room.host ? ' host' : '') + (p.bot ? ' cpu' : '');
-      tag.textContent = s === S.room.host ? t('host') : p.bot ? t('cpu') : s === mySeat() ? t('you') : '';
-      if (tag.textContent) card.appendChild(tag);
-      if (p.bot && mySeat() === S.room.host) {
-        const x = document.createElement('button');
-        x.className = 'btn btn-small'; x.textContent = t('remove');
-        x.onclick = (e) => { e.stopPropagation(); send('removeSeat', { seat: s }); };
-        card.appendChild(x);
-      }
-      card.onclick = null;
-    } else {
-      const hint = document.createElement('div');
-      hint.className = 'seat-name'; hint.style.color = '#b09a78';
-      hint.textContent = t('emptySeat');
-      card.appendChild(hint);
-      card.onclick = () => { sfx.click(); send('sit', { seat: s }); };
+  const members = S.room.members || [];
+  const eligible = members.map((member, index) => member.eligible ? index : -1).filter((index) => index >= 0);
+  const isHost = !!(members[S.me] && members[S.me].host);
+  const own = members[S.me];
+  $('eligibleTitle').textContent = t('playersN', { n: eligible.length });
+  $('spectatorTitle').textContent = t('spectators');
+  const renderMember = (member, index, spectator) => {
+    const row = document.createElement('div');
+    row.className = 'member-row' + (member.connected ? '' : ' offline');
+    const name = document.createElement('span');
+    name.className = 'member-name';
+    name.textContent = member.name + (member.connected ? '' : t('offline'));
+    const spacer = document.createElement('span');
+    spacer.className = 'member-spacer';
+    spacer.setAttribute('aria-hidden', 'true');
+    const tags = document.createElement('div');
+    tags.className = 'member-tags';
+    const addTag = (label, cls = '') => {
+      const tag = document.createElement('span');
+      tag.className = 'member-tag' + (cls ? ` ${cls}` : '');
+      tag.textContent = label;
+      tags.appendChild(tag);
+    };
+    if (member.host) addTag(t('host'), 'host');
+    if (member.bot) addTag(t('cpu'), 'cpu');
+    if (index === S.me) addTag(t('you'));
+    if (spectator) addTag(t('spectatorTag'));
+    row.append(name, spacer, tags);
+    if (isHost && member.bot) {
+      const remove = document.createElement('button');
+      remove.className = 'btn btn-small member-remove';
+      remove.textContent = t('remove');
+      remove.onclick = () => send('removeMember', { index });
+      row.appendChild(remove);
     }
+    return row;
+  };
+  $('playerList').replaceChildren();
+  $('spectatorList').replaceChildren();
+  for (let index = 0; index < members.length; index++) {
+    const member = members[index];
+    const isEligible = eligible.includes(index);
+    (isEligible ? $('playerList') : $('spectatorList')).appendChild(renderMember(member, index, !isEligible));
   }
-
-  const isHost = mySeat() === S.room.host;
-  const full = S.room.seats.every((x) => x);
-  $('btnAddBot').style.display = isHost && !full ? '' : 'none';
+  if (!eligible.length) $('playerList').textContent = t('emptyMembers');
+  if (eligible.length === members.length) $('spectatorList').textContent = t('emptyMembers');
+  const count = eligible.length;
+  $('btnAddBot').style.display = isHost && count < 4 ? '' : 'none';
   $('btnAddBot').onclick = () => send('addBot', {});
   $('btnStart').style.display = isHost ? '' : 'none';
-  $('btnStart').disabled = !full;
-  $('btnStart').textContent = full ? t('start') : t('waitingN', { n: S.room.seats.filter(Boolean).length });
+  $('btnStart').disabled = count < 4;
+  $('btnStart').textContent = count < 4 ? t('waitingN', { n: count }) : t('startRandomTeams');
   $('btnStart').onclick = () => send('start', {});
+  $('startStatus').textContent = !isHost || count < 4 ? t('waitingN', { n: count }) : '';
+  const renameInput = $('lobbyRenameInput');
+  if (document.activeElement !== renameInput) renameInput.value = own ? own.name : '';
+  renameInput.placeholder = t('renamePh');
+  $('btnRenameLobby').onclick = () => renameFrom('lobbyRenameInput');
+  renameInput.onkeydown = (event) => { if (event.key === 'Enter') renameFrom('lobbyRenameInput'); };
+  $('btnSpectate').style.display = own ? '' : 'none';
+  $('btnSpectate').textContent = own && own.spectate ? t('joinPlay') : t('watch');
+  $('btnSpectate').onclick = () => own && send('spectate', { on: !own.spectate });
 }
 
 // ═══ 桌墊格子建立 ═══
@@ -233,24 +266,38 @@ function buildMatSlots() {
 function renderGame() {
   const v = S.view;
   if (!v) return;
+  const referenceSeat = S.spectator ? 0 : mySeat();
+  const ownTeam = S.spectator ? 0 : myTeam();
   $('roundNum').textContent = 'R' + v.round;
-  $('scoreA').textContent = v.scores[myTeam()];
-  $('scoreB').textContent = v.scores[1 - myTeam()];
-  const gap = v.target - v.scores[myTeam()];
+  $('scoreA').textContent = v.scores[ownTeam];
+  $('scoreB').textContent = v.scores[1 - ownTeam];
+  const gap = v.target - v.scores[ownTeam];
   $('scoreGap').textContent = gap > 0 ? t('gap', { n: gap }) : '';
+  $('spectatorBadge').classList.toggle('hidden', !S.spectator);
+  $('scoreATitle').textContent = S.spectator ? t('teamA') : t('us');
+  $('scoreBTitle').textContent = S.spectator ? t('teamB') : t('them');
+  $('scoreANames').textContent = S.spectator ? `${seatName(0)} + ${seatName(2)}` : t('usWho');
+  $('scoreBNames').textContent = S.spectator ? `${seatName(1)} + ${seatName(3)}` : t('themWho');
+  const gameNameInput = $('gameRenameInput');
+  const me = S.room.members && S.room.members[S.me];
+  if (document.activeElement !== gameNameInput) gameNameInput.value = me ? me.name : '';
+  gameNameInput.placeholder = t('renamePh');
 
   // 分數軌
-  renderScoreTrack(v);
+  renderScoreTrack(v, ownTeam);
 
   // 各座位：標籤 / 手牌數 / 放牌區
   for (let s = 0; s < 4; s++) {
-    const pos = posOfSeat(s, mySeat());
+    const pos = posOfSeat(s, referenceSeat);
     const label = $('label-' + pos);
-    const isMe = s === mySeat();
-    const isPartner = s === (mySeat() + 2) % 4;
+    const isMe = !S.spectator && s === mySeat();
+    const isPartner = !S.spectator && s === (mySeat() + 2) % 4;
     label.textContent = seatName(s) + (isMe ? t('youTag') : '');
+    const teamClass = S.spectator
+      ? (s % 2 === 0 ? ' partner' : ' foe')
+      : (isMe ? ' mine' : isPartner ? ' partner' : ' foe');
     label.className = 'seat-label' +
-      (isMe ? ' mine' : isPartner ? ' partner' : ' foe') +
+      teamClass +
       (v.awaiter && v.awaiter.seat === s ? ' turn' : '') +
       (v.dealer === s ? ' dealer' : '');
     const p = S.room.seats[s];
@@ -289,15 +336,15 @@ function renderGame() {
   renderActionBar();
 }
 
-function renderScoreTrack(v) {
+function renderScoreTrack(v, team = myTeam()) {
   const track = $('scoreTrack');
   if (!track) return;
   track.innerHTML = '<span class="track-end">150</span>';
-  for (const [team, cls] of [[myTeam(), 'm-a'], [1 - myTeam(), 'm-b']]) {
+  for (const [scoreTeam, cls] of [[team, 'm-a'], [1 - team, 'm-b']]) {
     const m = document.createElement('div');
     m.className = 'track-mark ' + cls;
-    m.style.left = Math.min(100, (v.scores[team] / v.target) * 100) + '%';
-    m.title = v.scores[team];
+    m.style.left = Math.min(100, (v.scores[scoreTeam] / v.target) * 100) + '%';
+    m.title = v.scores[scoreTeam];
     track.appendChild(m);
   }
 }
@@ -307,6 +354,10 @@ function renderHand() {
   const hand = $('hand');
   hand.innerHTML = '';
   if (!v || S.dealAnimating) return;
+  if (S.spectator) {
+    for (let i = 0; i < v.handCounts[0]; i++) hand.appendChild(ptileEl(null, { back: true }));
+    return;
+  }
   const legal = v.legal || {};
   const mine = v.awaiter && v.awaiter.seat === mySeat();
   for (const tl of v.hand) {
@@ -344,6 +395,7 @@ function renderActionBar() {
   const info = $('slotInfo');
   const btns = $('actionButtons');
   info.innerHTML = ''; btns.innerHTML = '';
+  if (S.spectator) { bar.classList.add('hidden'); return; }
   if (!v || !v.awaiter || v.awaiter.seat !== mySeat() || v.phase !== 'play') {
     bar.classList.add('hidden');
     if (v && v.awaiter && v.phase === 'play') {
@@ -581,6 +633,7 @@ function showHandRoundEnd(ev) {
 function showRoundResult(ev) {
   const tileHtml = ev.tile ? tileEl(ev.tile).outerHTML : '';
   const base = ev.doubled ? ev.points / 2 : ev.points;
+  const team = S.spectator ? 0 : myTeam();
   showOverlay(`
     <h2>${t('agariTitle')}</h2>
     <p class="sub">${t('agariSub', { name: seatName(ev.seat) })}${ev.doubled ? t('dblSub') : ''}</p>
@@ -588,7 +641,7 @@ function showRoundResult(ev) {
     ${ev.doubled ? '<div class="dbl-badge">× 2</div>' : ''}
     <div class="formula">${t('formula', { base, dbl: ev.doubled ? ' ×2' : '', pts: ev.points })}</div>
     <div class="big-points">+${ev.points}</div>
-    <p class="sub">${t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] })}</p>
+    <p class="sub">${t('scoreLine', { a: ev.scores[team], b: ev.scores[1 - team] })}</p>
     <div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`);
   $('btnNext').onclick = () => send('nextRound', {});
 }
@@ -596,17 +649,18 @@ function showRoundResult(ev) {
 function showMatchEnd(ev) {
   sfx.win();
   anim.confetti(['#ffb63d', '#ffd76a', '#fff']);
-  const iWon = ev.winner === myTeam();
-  const isHost = mySeat() === S.room.host;
+  const team = S.spectator ? 0 : myTeam();
+  const iWon = ev.winner === team;
+  const isHost = !!(S.room.members && S.room.members[S.me] && S.room.members[S.me].host);
   showOverlay(`
-    <h2>${iWon ? t('win') : t('lose')}</h2>
-    <p class="sub">${iWon ? t('winSub') : t('loseSub')}</p>
-    <div class="big-points">${ev.scores[myTeam()]} : ${ev.scores[1 - myTeam()]}</div>
+    <h2>${S.spectator ? t('matchEndNeutral') : iWon ? t('win') : t('lose')}</h2>
+    <p class="sub">${S.spectator ? t('waitingHostChoice') : iWon ? t('winSub') : t('loseSub')}</p>
+    <div class="big-points">${ev.scores[team]} : ${ev.scores[1 - team]}</div>
     ${isHost ? `<div class="btn-row">
       <button class="btn btn-primary" id="btnRematch">${t('rematch')}</button>
       <button class="btn btn-ghost" id="btnShuffle">${t('rematchShuffle')}</button>
       <button class="btn btn-ghost" id="btnToLobby">${t('returnLobby')}</button>
-    </div>` : `<p class="sub">${t('waitingHostChoice')}</p>`}`);
+    </div>` : ''}`);
   if (isHost) {
     $('btnRematch').onclick = () => { hideOverlay(); send('rematch', { mode: 'same' }); };
     $('btnShuffle').onclick = () => { hideOverlay(); send('rematch', { mode: 'shuffle' }); };
@@ -742,6 +796,7 @@ function bindRules() {
   const open = () => { buildRules(); $('rulesModal').classList.remove('hidden'); sfx.click(); };
   $('btnRulesHome').onclick = open;
   $('btnRulesGame').onclick = open;
+  $('btnRulesLobby').onclick = open;
   $('btnRulesClose').onclick = () => $('rulesModal').classList.add('hidden');
   $('rulesModal').onclick = (e) => { if (e.target.id === 'rulesModal') e.target.classList.add('hidden'); };
 }
@@ -770,6 +825,8 @@ function bindChat() {
     $('chatPanel').classList.toggle('hidden', !S.chatOpen);
     sfx.click();
   };
+  $('btnRenameGame').onclick = () => renameFrom('gameRenameInput');
+  $('gameRenameInput').onkeydown = (event) => { if (event.key === 'Enter') renameFrom('gameRenameInput'); };
   const sendChat = () => {
     const txt = $('chatInput').value.trim();
     if (!txt) return;
@@ -789,7 +846,8 @@ $('btnMute').onclick = () => {
 // ═══ 主渲染 ═══
 function render() {
   const inGame = S.room && S.view;
-  $('screen-home').classList.toggle('hidden', !!S.room || !!S.discord);
+  $('screen-home').classList.toggle('hidden', !!S.room || !!S.discord || S.discordLoading);
+  $('screen-discord-loading').classList.toggle('hidden', !S.discordLoading);
   $('screen-lobby').classList.toggle('hidden', !(S.room && !S.view));
   $('screen-game').classList.toggle('hidden', !inGame);
   if (S.room && !S.view) renderLobby();
@@ -806,7 +864,17 @@ async function tryDiscord() {
     if (!cfg.clientId) return { error: 'no DISCORD_CLIENT_ID' };
     const { DiscordSDK } = await import('/vendor/discord-sdk.js');
     const sdk = new DiscordSDK(cfg.clientId);
-    await sdk.ready();
+    let readyTimer;
+    try {
+      await Promise.race([
+        sdk.ready(),
+        new Promise((_, reject) => {
+          readyTimer = setTimeout(() => reject(new Error('Discord SDK ready timed out')), 10000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(readyTimer);
+    }
     const instanceId = sdk.instanceId || sdk.channelId;
     try {
       const { code } = await sdk.commands.authorize({
@@ -840,6 +908,7 @@ async function boot() {
   bindChat();
   bindRules();
   bindLang();
+  S.discordLoading = !!new URLSearchParams(location.search).get('frame_id');
   render();
 
   const dc = await tryDiscord();
@@ -853,14 +922,27 @@ async function boot() {
     const token = S.session && S.session.dcInstance === dc.instanceId ? S.session.token : null;
     send('dcJoin', { instanceId: dc.instanceId, name, token }, (r) => {
       if (r.ok) {
-        S.session = { name, code: r.code, seat: r.seat, token: r.token, dcInstance: dc.instanceId };
-        S.you = r.seat;
+        S.session = { name, code: r.code, seat: r.seat, token: r.token, me: r.me, dcInstance: dc.instanceId };
+        S.you = typeof r.seat === 'number' ? r.seat : null;
+        S.me = r.me;
+        if (S.room) S.discordLoading = false;
         saveSession(); render();
-      } else toast(r.error || t('joinRoomFail'));
+      } else {
+        S.discord = null;
+        S.discordLoading = false;
+        toast(r.error || t('joinRoomFail'));
+        render();
+      }
     });
     return;
   }
-  if (dc && dc.error) console.warn('discord init failed:', dc.error);
+  if (dc && dc.error) {
+    console.warn('discord init failed:', dc.error);
+    S.discord = null;
+    S.discordLoading = false;
+    toast(dc.error);
+    render();
+  }
 
   const params = new URLSearchParams(location.search);
   if (params.get('room') && S.session && S.session.name) {
