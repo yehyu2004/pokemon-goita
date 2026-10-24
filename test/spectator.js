@@ -6,15 +6,42 @@ const port = process.env.PORT || 3103;
 const clients = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function player(name) {
-  const p = { name, socket: io(`http://127.0.0.1:${port}`, { reconnection: false }), room: null, view: null, you: null, spectator: false, error: null };
+  const p = {
+    name, socket: io(`http://127.0.0.1:${port}`, { reconnection: false }),
+    room: null, view: null, you: null, spectator: false, error: null,
+    sawPlayWithoutLastRoundEvents: false, sawTerminalLastRoundEvents: false,
+    lastBroadcastTerminalEvents: [],
+  };
   clients.push(p);
   p.socket.on('state', (state) => {
     p.room = state.room; p.view = state.view; p.you = state.you; p.spectator = state.spectator;
-    if (p.name.startsWith('Spectator') && state.view) assertPrivateView(state.view);
+    if (p.spectator && state.view) {
+      assertPrivateView(state.view);
+      if (state.view.hand.length !== 0) p.error = 'spectator view exposed hand tiles';
+      if (state.view.phase === 'roundEnd' || state.view.phase === 'matchEnd') {
+        if (!Array.isArray(state.view.lastRoundEvents)
+          || !state.view.lastRoundEvents.some((event) => ['agari', 'handDeclare', 'tenShi'].includes(event.type))
+          || !state.view.lastRoundEvents.some((event) => event.type === state.view.phase)) {
+          p.error = `missing terminal event snapshot in ${state.view.phase}`;
+        } else {
+          p.sawTerminalLastRoundEvents = true;
+          if (p.lastBroadcastTerminalEvents.some((event) => event.type === state.view.phase)) {
+            assert.deepEqual(state.view.lastRoundEvents, p.lastBroadcastTerminalEvents);
+          }
+        }
+      } else if (state.view.lastRoundEvents !== null) {
+        p.error = `lastRoundEvents should be null during ${state.view.phase}`;
+      }
+      if (state.view.phase === 'play') {
+        p.sawPlayWithoutLastRoundEvents = state.view.lastRoundEvents === null;
+      }
+    }
     if (p.onState) p.onState(state);
   });
   p.socket.on('events', (events) => {
-    if (p.name.startsWith('Spectator')) {
+    p.lastBroadcastTerminalEvents = events.filter((event) =>
+      ['agari', 'handDeclare', 'tenShi', 'roundEnd', 'matchEnd'].includes(event.type));
+    if (p.spectator) {
       assertPrivateView(events);
       p.events.push(...events);
     }
@@ -124,6 +151,9 @@ async function run() {
   };
   host.onState({ view: host.view, you: host.you });
   await waitFor(() => host.view && host.view.phase === 'matchEnd', 'full match', 300000);
+  await waitFor(() => returned.view && returned.view.phase === 'matchEnd', 'spectator terminal state');
+  assert(returned.sawPlayWithoutLastRoundEvents, 'spectator saw null lastRoundEvents during play');
+  assert(returned.sawTerminalLastRoundEvents, 'spectator saw terminal lastRoundEvents');
   assert(returned.events.some((event) => event.type === 'open'));
   assert.equal((await host.send('toLobby')).ok, true);
   await waitFor(() => host.room && !host.room.started, 'return to lobby');

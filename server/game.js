@@ -28,6 +28,7 @@ const MON_META = {
 
 const MATCH_TARGET = 150;
 const NEXT = (s) => (s + 1) % 4;
+const TERMINAL_EVENT_TYPES = new Set(['agari', 'handDeclare', 'tenShi', 'roundEnd', 'matchEnd']);
 
 function buildDeck() {
   const deck = [];
@@ -74,6 +75,7 @@ class GoitaGame {
     this.declarations = [];       // 手役紀錄
     this.pendingChoices = [];     // 5し 待決定的搭檔座位
     this.lastResult = null;       // 回合結算資訊
+    this.lastRoundEvents = null;
     this.winner = null;           // match 贏家 team
     this.log = [];
   }
@@ -122,6 +124,7 @@ class GoitaGame {
 
   // ── 發牌 + 手役 ─────────────────────────────────────────────────────────
   deal() {
+    this.lastRoundEvents = null;
     this.phase = 'declare';
     this.field = [null, null, null, null];
     this.plays = [[], [], [], []];
@@ -201,6 +204,7 @@ class GoitaGame {
       this.winner = a >= b ? 0 : 1;
       this.awaiter = null;
       events.push({ type: 'matchEnd', winner: this.winner, scores: [...this.scores], reason });
+      this.captureTerminalEvents(events);
       return events;
     }
     // 回合直接結束（手役得分）
@@ -209,7 +213,14 @@ class GoitaGame {
     this.nextDealer = lastSeat;
     this.awaiter = null;
     events.push({ type: 'roundEnd', byHand: true, scores: [...this.scores], nextDealer: lastSeat });
+    this.captureTerminalEvents(events);
     return events;
+  }
+
+  captureTerminalEvents(events) {
+    this.lastRoundEvents = events
+      .filter((event) => TERMINAL_EVENT_TYPES.has(event.type))
+      .map((event) => structuredClone(event));
   }
 
   // ── 主要動作入口 ─────────────────────────────────────────────────────────
@@ -387,12 +398,14 @@ class GoitaGame {
       this.winner = a >= b ? 0 : 1;
       this.awaiter = null;
       events.push({ type: 'matchEnd', winner: this.winner, scores: [...this.scores] });
+      this.captureTerminalEvents(events);
       return events;
     }
     this.phase = 'roundEnd';
     this.nextDealer = seat;
     this.awaiter = null;
     events.push({ type: 'roundEnd', scores: [...this.scores], nextDealer: seat });
+    this.captureTerminalEvents(events);
     return events;
   }
 
@@ -421,6 +434,13 @@ class GoitaGame {
     };
     const field = this.field.map((f, s) => showEntry(f, s));
     const plays = this.plays.map((arr, s) => arr.map((f) => showEntry(f, s)));
+    const lastRoundEvents = this.phase === 'roundEnd' || this.phase === 'matchEnd'
+      ? (this.lastRoundEvents || []).map((event) => {
+        const copy = structuredClone(event);
+        if (copy.type === 'open' && copy.down && copy.seat !== seat) copy.down = 'hidden';
+        return copy;
+      })
+      : null;
     return {
       phase: this.phase,
       round: this.round,
@@ -439,6 +459,7 @@ class GoitaGame {
       awaiter: this.awaiter ? { ...this.awaiter } : null,
       declarations: this.declarations,
       lastResult,
+      lastRoundEvents,
       winner: this.winner,
       ouFaceUp: this.ouFaceUpCount(),
       // 行動提示（僅自己需要行動時有意義）

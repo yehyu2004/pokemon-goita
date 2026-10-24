@@ -13,6 +13,7 @@ const S = {
   attached: false,
   actionPending: false,
   overlayActionPending: false,
+  terminalOverlayEventPending: false,
   you: null,
   me: null,
   spectator: false,
@@ -64,6 +65,13 @@ socket.on('state', (st) => {
   const startingFromLobby = !!S.room && !S.view && !!st.view;
   const returningToLobby = !!S.view && !st.view;
   let evs = S.pendingEvents.splice(0);
+  const terminalPhase = st.view && (st.view.phase === 'roundEnd' || st.view.phase === 'matchEnd');
+  if (terminalPhase && evs.some((ev) => ev.type === 'matchEnd' || ev.type === 'agari'
+    || (ev.type === 'roundEnd' && ev.byHand))) {
+    S.terminalOverlayEventPending = true;
+  } else if (!terminalPhase) {
+    S.terminalOverlayEventPending = false;
+  }
   if (returningToLobby) {
     evs = [];
     S.pendingEvents.length = 0;
@@ -71,6 +79,7 @@ socket.on('state', (st) => {
     matchEndTimer = null;
     S.sel = { down: null, up: null, receive: null };
     S.dealAnimating = false;
+    S.terminalOverlayEventPending = false;
     hideOverlay();
     $('gameLog').innerHTML = '';
   }
@@ -90,6 +99,11 @@ socket.on('state', (st) => {
   S.view = st.view;
   render();
   runAnims(animJobs);
+  if (terminalPhase && evs.length === 0 && S.pendingEvents.length === 0
+    && !S.terminalOverlayEventPending && !S.dealAnimating
+    && $('overlay').classList.contains('hidden')) {
+    restoreTerminalOverlay(st.view);
+  }
   if (!S.spectator && st.view && st.view.awaiter && st.view.awaiter.mode === 'declareChoice'
     && st.view.awaiter.seat === mySeat() && !document.getElementById('dcCont')
     && !evs.some((ev) => ev.type === 'fiveShi')) {
@@ -743,7 +757,10 @@ function prepareAnims(evs, newView) {
         jobs.push({ run: () => {
           sfx.agari();
           anim.confetti();
-          setTimeout(() => showRoundResult(ev), 900);
+          setTimeout(() => {
+            showRoundResult(ev);
+            if (!S.view || S.view.phase !== 'matchEnd') S.terminalOverlayEventPending = false;
+          }, 900);
         } });
         jobs.push({ log: t('agariLog', { name: seatName(ev.seat), tile: tileName(ev.tile), pts: ev.points, dbl: ev.doubled ? t('dbl2') : '' }) });
         break;
@@ -768,7 +785,10 @@ function prepareAnims(evs, newView) {
         jobs.push({ run: () => hideOverlay() });
         break;
       case 'roundEnd':
-        if (ev.byHand) jobs.push({ run: () => showHandRoundEnd(ev) });
+        if (ev.byHand) jobs.push({ run: () => {
+          showHandRoundEnd(ev);
+          S.terminalOverlayEventPending = false;
+        } });
         break;
       case 'matchEnd':
         jobs.push({ run: () => {
@@ -776,6 +796,7 @@ function prepareAnims(evs, newView) {
           matchEndTimer = setTimeout(() => {
             matchEndTimer = null;
             if (S.view && S.view.phase === 'matchEnd') showMatchEnd(ev);
+            S.terminalOverlayEventPending = false;
           }, 1400);
         } });
         break;
@@ -795,6 +816,22 @@ function runAnims(jobs) {
       }
     }
   }
+}
+
+function restoreTerminalOverlay(view) {
+  const events = view.lastRoundEvents || [];
+  if (view.phase === 'matchEnd') {
+    const event = events.find((item) => item.type === 'matchEnd');
+    if (event) showMatchEnd(event, true);
+    return;
+  }
+  const handRoundEnd = events.find((item) => item.type === 'roundEnd' && item.byHand);
+  if (handRoundEnd) {
+    showHandRoundEnd(handRoundEnd, true);
+    return;
+  }
+  const agari = events.find((item) => item.type === 'agari');
+  if (agari) showRoundResult(agari, true);
 }
 
 function maybeDeclareChoice(view) {
@@ -825,7 +862,7 @@ function showHandDeclare(ev) {
   setTimeout(hideOverlay, 3200);
 }
 
-function showHandRoundEnd(ev) {
+function showHandRoundEnd(ev, silent = false) {
   const scoreLine = S.spectator
     ? t('scoreLineNeutral', { a: ev.scores[0], b: ev.scores[1] })
     : t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] });
@@ -837,10 +874,11 @@ function showHandRoundEnd(ev) {
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
   if (!S.spectator) $('btnNext').onclick = () => sendOverlayAction('nextRound', {});
+  if (silent) S.terminalOverlayEventPending = false;
   updateAttachedUi();
 }
 
-function showRoundResult(ev) {
+function showRoundResult(ev, silent = false) {
   const tileHtml = ev.tile ? tileEl(ev.tile).outerHTML : '';
   const base = ev.doubled ? ev.points / 2 : ev.points;
   const team = S.spectator ? 0 : myTeam();
@@ -860,12 +898,15 @@ function showRoundResult(ev) {
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
   if (!S.spectator) $('btnNext').onclick = () => sendOverlayAction('nextRound', {});
+  if (silent) S.terminalOverlayEventPending = false;
   updateAttachedUi();
 }
 
-function showMatchEnd(ev) {
-  sfx.win();
-  anim.confetti(['#ffb63d', '#ffd76a', '#fff']);
+function showMatchEnd(ev, silent = false) {
+  if (!silent) {
+    sfx.win();
+    anim.confetti(['#ffb63d', '#ffd76a', '#fff']);
+  }
   const team = S.spectator ? 0 : myTeam();
   const iWon = ev.winner === team;
   const isHost = !!(S.room.members && S.room.members[S.me] && S.room.members[S.me].host);
@@ -883,6 +924,7 @@ function showMatchEnd(ev) {
     $('btnShuffle').onclick = () => sendOverlayAction('rematch', { mode: 'shuffle' }, true);
     $('btnToLobby').onclick = () => sendOverlayAction('toLobby', {}, true);
   }
+  if (silent) S.terminalOverlayEventPending = false;
   updateAttachedUi();
 }
 
