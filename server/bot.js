@@ -4,7 +4,7 @@ const { GoitaGame, KINDS, buildDeck } = require('./game');
 const { botAction: rolloutAction } = require('./bot_rollout');
 
 const FIVESHI_BUDGET_MS = 135;
-const FIVESHI_MAX_SAMPLES = 12;
+const FIVESHI_MAX_SAMPLES = 400;
 const FIVESHI_MAX_SAMPLE_ATTEMPTS = 100;
 
 function botAction(game, seat) {

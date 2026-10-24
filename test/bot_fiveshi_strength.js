@@ -5,7 +5,7 @@ const { fiveShiDecision } = require('../server/bot');
 const { botAction: rolloutAction } = require('./bot_v1');
 const { performance } = require('node:perf_hooks');
 
-const situationCount = Number.parseInt(process.env.FIVESHI_SITUATIONS || '300', 10);
+const situationCount = Number.parseInt(process.env.FIVESHI_SITUATIONS || '1000', 10);
 if (!Number.isInteger(situationCount) || situationCount < 1) {
   throw new Error('FIVESHI_SITUATIONS must be a positive integer');
 }
@@ -83,7 +83,10 @@ function summarize(values) {
 
 const oldResults = [];
 const mcResults = [];
+const pairedDifferences = [];
+const disagreementDifferences = [];
 const decisionTimes = [];
+let totalSamples = 0;
 let disagreements = 0;
 let fallbacks = 0;
 for (let index = 0; index < situationCount; index++) {
@@ -92,16 +95,23 @@ for (let index = 0; index < situationCount; index++) {
   const started = performance.now();
   const mc = fiveShiDecision(game, seat);
   decisionTimes.push(performance.now() - started);
+  totalSamples += mc.samples;
   if (mc.fallback) fallbacks++;
   if (old !== mc.choice) disagreements++;
 
   const rolloutSeed = (0xa5a50000 + index * 65537) >>> 0;
-  oldResults.push(playOutChoice(game, seat, old, rolloutSeed));
-  mcResults.push(playOutChoice(game, seat, mc.choice, rolloutSeed));
+  const oldResult = playOutChoice(game, seat, old, rolloutSeed);
+  const mcResult = playOutChoice(game, seat, mc.choice, rolloutSeed);
+  oldResults.push(oldResult);
+  mcResults.push(mcResult);
+  const difference = mcResult - oldResult;
+  pairedDifferences.push(difference);
+  if (old !== mc.choice) disagreementDifferences.push(difference);
 }
 
 const oldStats = summarize(oldResults);
 const mcStats = summarize(mcResults);
+const pairedStats = summarize(pairedDifferences);
 const sortedTimes = [...decisionTimes].sort((a, b) => a - b);
 const averageLatency = decisionTimes.reduce((sum, value) => sum + value, 0) / decisionTimes.length;
 const p95Latency = sortedTimes[Math.ceil(sortedTimes.length * 0.95) - 1];
@@ -113,9 +123,23 @@ console.log(
   `MC choice mean round point diff ${mcStats.mean.toFixed(2)} ± ${mcStats.stderr.toFixed(2)} stderr`,
 );
 console.log(
+  `Paired MC − old mean round point diff ${pairedStats.mean.toFixed(2)} `
+  + `± ${pairedStats.stderr.toFixed(2)} stderr`,
+);
+if (disagreementDifferences.length) {
+  const disagreementStats = summarize(disagreementDifferences);
+  console.log(
+    `Disagreements (${disagreements}/${situationCount}): paired MC − old mean `
+    + `${disagreementStats.mean.toFixed(2)} ± ${disagreementStats.stderr.toFixed(2)} stderr`,
+  );
+} else {
+  console.log(`Disagreements (${disagreements}/${situationCount}): no paired cases`);
+}
+console.log(
   `Choices disagreed: ${disagreements}/${situationCount}; fallback decisions: ${fallbacks}`,
 );
 console.log(
-  `5-shi MC latency: avg=${averageLatency.toFixed(2)}ms, p95=${p95Latency.toFixed(2)}ms `
+  `5-shi MC latency: avg=${averageLatency.toFixed(2)}ms, p95=${p95Latency.toFixed(2)}ms; `
+  + `samples/decision avg=${(totalSamples / situationCount).toFixed(2)} `
   + `(${decisionTimes.length} decisions)`,
 );
