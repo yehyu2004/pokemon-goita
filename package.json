@@ -1,0 +1,23 @@
+{
+  "name": "pokemon-goita",
+  "version": "1.0.0",
+  "description": "Pokémon Goita — 4 人連線 2v2 寶可夢ごいた桌遊",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/engine.test.js && node test/e2e.js",
+    "test:rematch": "node test/rematch.js",
+    "test:lobby": "node test/lobby.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

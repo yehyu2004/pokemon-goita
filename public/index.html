@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ポケモンごいた · Pokémon Goita</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+
+    <!-- ═══ 首頁 ═══ -->
+    <section id="screen-home" class="screen">
+      <div class="bg-cloud c1"></div>
+      <div class="bg-cloud c2"></div>
+      <div class="bg-cloud c3"></div>
+      <div class="bg-sparkle s1">✦</div>
+      <div class="bg-sparkle s2">✦</div>
+      <div class="bg-sparkle s3">✦</div>
+      <div class="home-card">
+        <div class="logo-wrap">
+          <div class="logo-tiles">
+            <div class="mini-tile"><img src="sprites/25.png" alt="ピカチュウ"></div>
+            <div class="mini-tile"><img src="sprites/150.png" alt="ミュウツー"></div>
+            <div class="mini-tile"><img src="sprites/16.png" alt="ポッポ"></div>
+          </div>
+          <h1 class="logo">ポケモン<span class="logo-sub">ごいた</span></h1>
+        </div>
+        <p class="tagline" data-i18n="tagline">能登傳承桌遊 ごいた × 寶可夢 — 4 人連線 2v2 對戰</p>
+        <div class="feature-list">
+          <span class="feat">🌐 <b data-i18n="feat1">線上對戰</b></span>
+          <span class="feat">🤖 <b data-i18n="feat2">CPU 補位</b></span>
+          <span class="feat">💬 <b data-i18n="feat3">聊天</b></span>
+          <span class="feat">✨ <b data-i18n="feat4">動畫音效</b></span>
+          <span class="feat">📖 <b data-i18n="feat5">規則說明</b></span>
+          <span class="feat">🎮 <b data-i18n="feat6">Discord</b></span>
+        </div>
+        <input id="nameInput" class="text-input" data-i18n-ph="namePh" placeholder="你的名字" maxlength="16" autocomplete="off">
+        <button id="btnCreate" class="btn btn-primary" data-i18n="create">建立房間</button>
+        <div class="join-row">
+          <input id="codeInput" class="text-input" data-i18n-ph="codePh" placeholder="房間代碼" maxlength="4" autocomplete="off">
+          <button id="btnJoin" class="btn btn-ghost" data-i18n="join">加入</button>
+        </div>
+        <div class="home-links">
+          <button id="btnRulesHome" class="btn btn-ghost btn-rules" data-i18n="rules">📖 玩法說明</button>
+          <button id="btnLangHome" class="btn btn-ghost btn-lang" title="Language">🌐 中文</button>
+        </div>
+        <p class="hint" data-i18n="hint">支援 Discord 活動（在語音頻道啟動）或直接分享房間連結</p>
+      </div>
+    </section>
+
+    <!-- ═══ 大廳 ═══ -->
+    <section id="screen-lobby" class="screen hidden">
+      <div class="lobby-top">
+        <div class="room-code-box">
+          <span class="room-code-label" data-i18n="roomCode">房間代碼</span>
+          <span id="roomCode" class="room-code">----</span>
+          <button id="btnCopyLink" class="btn btn-small" data-i18n="copyLink">複製邀請連結</button>
+        </div>
+        <button id="btnLeaveLobby" class="btn btn-ghost" data-i18n="leave">離開</button>
+      </div>
+      <div class="seat-diamond">
+        <div class="seat-card" data-pos="top"><div class="seat-pos" data-i18n="seatTop">對面 · 隊友</div></div>
+        <div class="seat-card" data-pos="right"><div class="seat-pos" data-i18n="seatRight">右</div></div>
+        <div class="seat-card" data-pos="left"><div class="seat-pos" data-i18n="seatLeft">左</div></div>
+        <div class="seat-card" data-pos="bottom"><div class="seat-pos" data-i18n="seatYou">你</div></div>
+        <div class="diamond-center">
+          <div class="team-label team-a" data-i18n="teamMine">我方（你＋對面隊友）</div>
+          <div class="team-label team-b" data-i18n="teamOpp">對手（左右）</div>
+        </div>
+      </div>
+      <div class="lobby-actions">
+        <button id="btnAddBot" class="btn btn-ghost" data-i18n="addCpu">＋ CPU 加入</button>
+        <button id="btnStart" class="btn btn-primary" disabled data-i18n="startWait">開始遊戲（需 4 人）</button>
+      </div>
+    </section>
+
+    <!-- ═══ 對局 ═══ -->
+    <section id="screen-game" class="screen hidden">
+      <div id="scorebar">
+        <div class="score-team team-a">
+          <div class="score-tag"><span class="score-name" data-i18n="us">我方</span><span class="score-who" data-i18n="usWho">你＋對面隊友</span></div>
+          <span id="scoreA" class="score-num">0</span>
+        </div>
+        <div class="score-mid">
+          <span id="roundNum">R1</span>
+          <span class="score-target" data-i18n="target">先搶 150</span>
+          <span id="scoreGap" class="score-gap"></span>
+        </div>
+        <div class="score-team team-b">
+          <span id="scoreB" class="score-num">0</span>
+          <div class="score-tag"><span class="score-name" data-i18n="them">敵方</span><span class="score-who" data-i18n="themWho">對手兩人</span></div>
+        </div>
+        <div class="score-track" id="scoreTrack"></div>
+      </div>
+
+      <!-- 正方形桌墊：每人面前 受け×4 + 攻め×4 -->
+      <div id="table">
+        <div class="mat-stitch"></div>
+        <div id="tableCenter">
+          <div class="mat-logo">ポケモン<br>ごいた</div>
+          <div class="mat-arrow ar-tl">⤵</div>
+          <div class="mat-arrow ar-tr">⤵</div>
+          <div class="mat-arrow ar-bl">⤵</div>
+          <div class="mat-arrow ar-br">⤵</div>
+          <div id="attackBanner" class="hidden"></div>
+        </div>
+
+        <div class="mat-side side-top">
+          <div class="player-info" id="info-top">
+            <span class="seat-label" id="label-top"></span>
+            <span class="hand-count" id="count-top"></span>
+          </div>
+          <div class="play-area" id="area-top">
+            <div class="play-row row-recv" id="recv-top"></div>
+            <div class="play-row row-atk" id="atk-top"></div>
+          </div>
+        </div>
+
+        <div class="mat-side side-right">
+          <div class="player-info" id="info-right">
+            <span class="seat-label" id="label-right"></span>
+            <span class="hand-count" id="count-right"></span>
+          </div>
+          <div class="play-area" id="area-right">
+            <div class="play-row row-recv" id="recv-right"></div>
+            <div class="play-row row-atk" id="atk-right"></div>
+          </div>
+        </div>
+
+        <div class="mat-side side-left">
+          <div class="player-info" id="info-left">
+            <span class="seat-label" id="label-left"></span>
+            <span class="hand-count" id="count-left"></span>
+          </div>
+          <div class="play-area" id="area-left">
+            <div class="play-row row-recv" id="recv-left"></div>
+            <div class="play-row row-atk" id="atk-left"></div>
+          </div>
+        </div>
+
+        <div class="mat-side side-bottom">
+          <div class="play-area" id="area-bottom">
+            <div class="play-row row-recv" id="recv-bottom"></div>
+            <div class="play-row row-atk" id="atk-bottom"></div>
+          </div>
+          <div class="player-info" id="info-bottom">
+            <span class="seat-label" id="label-bottom"></span>
+            <span class="hand-count" id="count-bottom"></span>
+          </div>
+        </div>
+
+      </div>
+
+      <div id="actionbar" class="hidden">
+        <div id="slotInfo"></div>
+        <div id="actionButtons"></div>
+      </div>
+
+      <div id="hand"></div>
+      <div id="toast"></div>
+      <div id="gameLog"></div>
+
+      <div class="game-btns">
+        <button id="btnRulesGame" title="玩法說明">📖</button>
+        <button id="btnLangGame" title="Language">🌐</button>
+        <button id="btnMute" title="音效開關">🔊</button>
+        <button id="btnChatToggle" class="hidden" title="聊天">💬</button>
+      </div>
+    </section>
+
+    <!-- ═══ 玩法說明 ═══ -->
+    <div id="rulesModal" class="hidden">
+      <div id="rulesCard">
+        <button id="btnRulesClose">✕</button>
+        <h2 data-i18n="rulesTitle">玩法說明</h2>
+        <div id="rulesBody"></div>
+      </div>
+    </div>
+
+    <!-- 覆疊層：手役 / 結算 / 大廳浮窗 -->
+    <div id="overlay" class="hidden"><div id="overlayCard"></div></div>
+    <canvas id="fx"></canvas>
+    <div id="chatPanel" class="hidden">
+      <div id="chatLog"></div>
+      <div class="chat-input-row"><input id="chatInput" maxlength="200" data-i18n-ph="chatPh" placeholder="說點什麼…"><button id="btnChatSend">➤</button></div>
+    </div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

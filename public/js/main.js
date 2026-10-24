@@ -1,0 +1,855 @@
+// ポケモンごいた — 主程式（連線 / 渲染 / 互動 / 動畫調度）
+import { MONS, KIND_PTS, KIND_NAME, KIND_COUNT, KIND_LIST, posOfSeat, tileEl, ptileEl } from './meta.js';
+import * as anim from './anim.js';
+import { sfx, setMuted } from './sfx.js';
+import { t, getLang, setLang, cycleLang, applyStatic, LANG_NAMES } from './i18n.js';
+
+const $ = (id) => document.getElementById(id);
+const socket = io();
+let matchEndTimer = null;
+
+const S = {
+  session: JSON.parse(localStorage.getItem('pgoita') || 'null'),
+  you: null,
+  room: null,
+  view: null,
+  sel: { down: null, up: null, receive: null },
+  pendingEvents: [],
+  dealAnimating: false,
+  discord: null,
+  chatOpen: false,
+};
+
+const saveSession = () => localStorage.setItem('pgoita', JSON.stringify(S.session));
+const mySeat = () => (S.session && typeof S.session.seat === 'number' ? S.session.seat : S.you ?? 0);
+const seatName = (s) => (S.room && S.room.seats[s] ? S.room.seats[s].name : `P${s + 1}`);
+const myTeam = () => (mySeat() % 2 === 0 ? 0 : 1);
+const L = () => getLang();
+const tileName = (tile) => (tile ? `${MONS[tile.mon][L()]}（${KIND_NAME[tile.kind][L()]}）` : '');
+
+// ═══ 舞台縮放 ═══
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 760);
+  $('stage').style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit);
+fit();
+
+// ═══ 小工具 ═══
+function toast(msg) {
+  const d = document.createElement('div');
+  d.className = 'toast-item';
+  d.textContent = msg;
+  $('toast').appendChild(d);
+  setTimeout(() => d.remove(), 2600);
+}
+function log(msg) {
+  const d = document.createElement('div');
+  d.textContent = msg;
+  const box = $('gameLog');
+  box.prepend(d);
+  while (box.children.length > 30) box.lastChild.remove();
+}
+function showOverlay(html) {
+  $('overlayCard').innerHTML = html;
+  $('overlay').classList.remove('hidden');
+}
+function hideOverlay() { $('overlay').classList.add('hidden'); }
+
+// ═══ Socket ═══
+socket.on('events', (evs) => S.pendingEvents.push(...evs));
+socket.on('state', (st) => {
+  const previousSeat = mySeat();
+  const previousPartner = S.room && S.room.seats[(previousSeat + 2) % 4];
+  const returningToLobby = !!S.view && !st.view;
+  let evs = S.pendingEvents.splice(0);
+  if (returningToLobby) {
+    evs = [];
+    S.pendingEvents.length = 0;
+    if (matchEndTimer) clearTimeout(matchEndTimer);
+    matchEndTimer = null;
+    S.sel = { down: null, up: null, receive: null };
+    S.dealAnimating = false;
+    hideOverlay();
+    $('gameLog').innerHTML = '';
+  }
+  if (typeof st.you === 'number') {
+    S.you = st.you;
+    if (S.session) {
+      S.session.seat = st.you;
+      saveSession();
+    }
+  }
+  const isNewMatch = S.view && S.view.phase === 'matchEnd' && evs.some((ev) => ev.type === 'dealt');
+  S.room = st.room;
+  if (isNewMatch) $('gameLog').innerHTML = '';
+  const animJobs = st.view ? prepareAnims(evs, st.view) : [];
+  S.view = st.view;
+  render();
+  runAnims(animJobs);
+  if (isNewMatch && previousPartner) {
+    const newPartner = S.room.seats[(mySeat() + 2) % 4];
+    if (newPartner && newPartner.name !== previousPartner.name) {
+      toast(t('shufflePartnerToast', { name: newPartner.name }));
+    }
+  }
+});
+socket.on('chat', (msg) => addChat(msg));
+socket.on('connect_error', () => toast(t('connFail')));
+socket.on('disconnect', () => toast(t('connLost')));
+socket.on('connect', () => {
+  if (S.session && S.session.code && S.room) {
+    send('join', { code: S.session.code, name: S.session.name, token: S.session.token }, (r) => {
+      if (!r.ok && S.discord) send('dcJoin', { instanceId: S.discord.instanceId, name: S.session.name, token: S.session.token }, () => {});
+    });
+  }
+});
+
+function send(ev, payload, cb) { socket.emit(ev, payload, cb || (() => {})); }
+
+// ═══ 首頁 ═══
+function bindHome() {
+  const nameEl = $('nameInput');
+  nameEl.value = (S.session && S.session.name) || '';
+  const params = new URLSearchParams(location.search);
+  const preset = params.get('room');
+  if (preset) $('codeInput').value = preset.toUpperCase();
+
+  $('btnCreate').onclick = () => {
+    const name = nameEl.value.trim() || 'Trainer';
+    sfx.unlock(); sfx.click();
+    send('create', { name }, (r) => {
+      if (!r.ok) return toast(r.error || t('createFail'));
+      S.session = { name, code: r.code, seat: r.seat, token: r.token };
+      S.you = r.seat;
+      saveSession(); setRoomUrl(r.code); render();
+    });
+  };
+  const doJoin = () => {
+    const name = nameEl.value.trim() || 'Trainer';
+    const code = $('codeInput').value.trim().toUpperCase();
+    if (code.length !== 4) return toast(t('code4'));
+    sfx.unlock(); sfx.click();
+    send('join', { code, name, token: S.session && S.session.code === code ? S.session.token : null }, (r) => {
+      if (!r.ok) return toast(r.error || t('joinFail'));
+      S.session = { name, code: r.code, seat: r.seat, token: r.token };
+      S.you = r.seat;
+      saveSession(); setRoomUrl(r.code); render();
+    });
+  };
+  $('btnJoin').onclick = doJoin;
+  $('codeInput').addEventListener('keydown', (e) => e.key === 'Enter' && doJoin());
+  $('nameInput').addEventListener('keydown', (e) => e.key === 'Enter' && (preset ? doJoin() : $('btnCreate').click()));
+}
+function setRoomUrl(code) {
+  if (S.discord) return;
+  try { history.replaceState(null, '', `?room=${code}`); } catch (e) {}
+}
+
+// ═══ 大廳 ═══
+function renderLobby() {
+  $('roomCode').textContent = S.room.code;
+  $('btnCopyLink').onclick = () => {
+    const url = `${location.origin}?room=${S.room.code}`;
+    navigator.clipboard && navigator.clipboard.writeText(url);
+    toast(t('copied'));
+    sfx.click();
+  };
+  $('btnLeaveLobby').onclick = () => {
+    send('leave', {});
+    S.session = null; S.you = null; saveSession();
+    S.room = null; S.view = null;
+    history.replaceState(null, '', location.pathname);
+    render();
+  };
+
+  const positions = ['bottom', 'right', 'top', 'left'];
+  for (let offset = 0; offset < positions.length; offset++) {
+    const s = (mySeat() + offset) % 4;
+    const card = document.querySelector(`.seat-card[data-pos="${positions[offset]}"]`);
+    card.dataset.seat = s;
+    const p = S.room.seats[s];
+    card.className = 'seat-card' + (p ? ' filled' : '') + (offset % 2 === 0 ? ' team-a' : ' team-b');
+    const posEl = card.querySelector('.seat-pos');
+    const posLabel = posEl ? posEl.outerHTML : '';
+    card.innerHTML = posLabel;
+    if (p) {
+      const nm = document.createElement('div');
+      nm.className = 'seat-name';
+      nm.textContent = p.name + (p.connected ? '' : t('offline'));
+      card.appendChild(nm);
+      const tag = document.createElement('div');
+      tag.className = 'seat-tag' + (s === S.room.host ? ' host' : '') + (p.bot ? ' cpu' : '');
+      tag.textContent = s === S.room.host ? t('host') : p.bot ? t('cpu') : s === mySeat() ? t('you') : '';
+      if (tag.textContent) card.appendChild(tag);
+      if (p.bot && mySeat() === S.room.host) {
+        const x = document.createElement('button');
+        x.className = 'btn btn-small'; x.textContent = t('remove');
+        x.onclick = (e) => { e.stopPropagation(); send('removeSeat', { seat: s }); };
+        card.appendChild(x);
+      }
+      card.onclick = null;
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'seat-name'; hint.style.color = '#b09a78';
+      hint.textContent = t('emptySeat');
+      card.appendChild(hint);
+      card.onclick = () => { sfx.click(); send('sit', { seat: s }); };
+    }
+  }
+
+  const isHost = mySeat() === S.room.host;
+  const full = S.room.seats.every((x) => x);
+  $('btnAddBot').style.display = isHost && !full ? '' : 'none';
+  $('btnAddBot').onclick = () => send('addBot', {});
+  $('btnStart').style.display = isHost ? '' : 'none';
+  $('btnStart').disabled = !full;
+  $('btnStart').textContent = full ? t('start') : t('waitingN', { n: S.room.seats.filter(Boolean).length });
+  $('btnStart').onclick = () => send('start', {});
+}
+
+// ═══ 桌墊格子建立 ═══
+const NUM = ['①', '②', '③', '④'];
+function buildMatSlots() {
+  const recvTag = { zh: '受け', en: 'R', ja: '受け' }[L()];
+  const atkTag = { zh: '攻め', en: 'A', ja: '攻め' }[L()];
+  for (const pos of ['top', 'bottom', 'left', 'right']) {
+    for (const [row, tag] of [['recv', recvTag], ['atk', atkTag]]) {
+      const rowEl = $(`row-${pos}`) || $(`${row}-${pos}`);
+      if (!rowEl) continue;
+      rowEl.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const d = document.createElement('div');
+        d.className = 'p-slot';
+        d.dataset.pos = pos; d.dataset.row = row; d.dataset.i = i;
+        d.dataset.tag = `${tag}${NUM[i]}`;
+        rowEl.appendChild(d);
+      }
+    }
+  }
+}
+
+// ═══ 對局渲染 ═══
+function renderGame() {
+  const v = S.view;
+  if (!v) return;
+  $('roundNum').textContent = 'R' + v.round;
+  $('scoreA').textContent = v.scores[myTeam()];
+  $('scoreB').textContent = v.scores[1 - myTeam()];
+  const gap = v.target - v.scores[myTeam()];
+  $('scoreGap').textContent = gap > 0 ? t('gap', { n: gap }) : '';
+
+  // 分數軌
+  renderScoreTrack(v);
+
+  // 各座位：標籤 / 手牌數 / 放牌區
+  for (let s = 0; s < 4; s++) {
+    const pos = posOfSeat(s, mySeat());
+    const label = $('label-' + pos);
+    const isMe = s === mySeat();
+    const isPartner = s === (mySeat() + 2) % 4;
+    label.textContent = seatName(s) + (isMe ? t('youTag') : '');
+    label.className = 'seat-label' +
+      (isMe ? ' mine' : isPartner ? ' partner' : ' foe') +
+      (v.awaiter && v.awaiter.seat === s ? ' turn' : '') +
+      (v.dealer === s ? ' dealer' : '');
+    const p = S.room.seats[s];
+    if (p && !p.connected) label.textContent += ' ⚠';
+    $('count-' + pos).textContent = '✋ ' + v.handCounts[s];
+
+    // 放牌格：plays[i] → 第 i 格的 recv(down) + atk(up)
+    const plays = v.plays[s] || [];
+    const isLatestAtk = (i) => v.attackTile && v.attackFrom === s && i === plays.length - 1;
+    for (let i = 0; i < 4; i++) {
+      const recvSlot = document.querySelector(`.p-slot[data-pos="${pos}"][data-row="recv"][data-i="${i}"]`);
+      const atkSlot = document.querySelector(`.p-slot[data-pos="${pos}"][data-row="atk"][data-i="${i}"]`);
+      recvSlot.innerHTML = ''; recvSlot.classList.remove('filled');
+      atkSlot.innerHTML = ''; atkSlot.classList.remove('filled');
+      const f = plays[i];
+      if (!f) continue;
+      if (f.down) {
+        const el = ptileEl(f.down.hidden ? null : f.down, { back: f.down.hidden });
+        recvSlot.appendChild(el); recvSlot.classList.add('filled');
+      }
+      if (f.up) {
+        const el = ptileEl(f.up, { cls: isLatestAtk(i) ? 'attack-now' : '' });
+        atkSlot.appendChild(el); atkSlot.classList.add('filled');
+      }
+    }
+  }
+
+  // 中央攻め提示
+  const banner = $('attackBanner');
+  if (v.attackTile && v.phase === 'play') {
+    banner.classList.remove('hidden');
+    banner.innerHTML = `${t('attackBanner', { name: seatName(v.attackFrom) })}：<b style="color:var(--gold-hi)">${tileName(v.attackTile)}</b>`;
+  } else banner.classList.add('hidden');
+
+  renderHand();
+  renderActionBar();
+}
+
+function renderScoreTrack(v) {
+  const track = $('scoreTrack');
+  if (!track) return;
+  track.innerHTML = '<span class="track-end">150</span>';
+  for (const [team, cls] of [[myTeam(), 'm-a'], [1 - myTeam(), 'm-b']]) {
+    const m = document.createElement('div');
+    m.className = 'track-mark ' + cls;
+    m.style.left = Math.min(100, (v.scores[team] / v.target) * 100) + '%';
+    m.title = v.scores[team];
+    track.appendChild(m);
+  }
+}
+
+function renderHand() {
+  const v = S.view;
+  const hand = $('hand');
+  hand.innerHTML = '';
+  if (!v || S.dealAnimating) return;
+  const legal = v.legal || {};
+  const mine = v.awaiter && v.awaiter.seat === mySeat();
+  for (const tl of v.hand) {
+    const el = tileEl(tl);
+    el.dataset.tid = tl.id;
+    if (mine) {
+      if (legal.mode === 'respond') {
+        if (S.sel.receive == null) {
+          if (legal.receives.includes(tl.id)) el.classList.add('legal'); else el.classList.add('disabled');
+        } else {
+          if (S.sel.receive === tl.id) el.classList.add('selected');
+          else {
+            const atks = legal.attacksByReceive[S.sel.receive] || [];
+            if (atks.includes(tl.id)) el.classList.add('legal'); else el.classList.add('disabled');
+          }
+        }
+      } else if (legal.mode === 'open' || legal.mode === 'continue') {
+        if (S.sel.up === tl.id) el.classList.add('selected');
+        else if (S.sel.down === tl.id) el.classList.add('sel-down');
+        else if ((legal.attacks || []).includes(tl.id) || (legal.attacksNeedDown || []).includes(tl.id)) el.classList.add('legal');
+      } else {
+        el.classList.add('disabled');
+      }
+      el.onclick = () => onTileClick(tl.id);
+    } else {
+      el.classList.add('disabled');
+    }
+    hand.appendChild(el);
+  }
+}
+
+function renderActionBar() {
+  const v = S.view;
+  const bar = $('actionbar');
+  const info = $('slotInfo');
+  const btns = $('actionButtons');
+  info.innerHTML = ''; btns.innerHTML = '';
+  if (!v || !v.awaiter || v.awaiter.seat !== mySeat() || v.phase !== 'play') {
+    bar.classList.add('hidden');
+    if (v && v.awaiter && v.phase === 'play') {
+      const who = v.awaiter.mode === 'respond' ? t('modeRespond') : t('modeOpen');
+      info.innerHTML = `<span style="color:var(--ink-soft)">${t('waitAct', { name: seatName(v.awaiter.seat), mode: who })}</span>`;
+      bar.classList.remove('hidden');
+    }
+    return;
+  }
+  bar.classList.remove('hidden');
+  const legal = v.legal;
+
+  const mkSlot = (label, selKey, cls = '') => {
+    const d = document.createElement('div');
+    d.className = 'pick-slot ' + cls;
+    const tid = S.sel[selKey];
+    if (tid != null) {
+      d.classList.add('filled');
+      const tl = v.hand.find((x) => x.id === tid);
+      d.textContent = `${label}: ${tl ? tileName(tl) : '?'}`;
+    } else d.textContent = `${label}${t('pickTile')}`;
+    d.onclick = () => { S.sel[selKey] = null; render(); };
+    return d;
+  };
+
+  if (legal.mode === 'open' || legal.mode === 'continue') {
+    info.appendChild(mkSlot(t('down'), 'down', 'down-slot'));
+    info.appendChild(mkSlot(t('up'), 'up'));
+    const prompt = document.createElement('span');
+    prompt.style.cssText = 'font-size:.72rem;color:var(--ink-soft)';
+    prompt.textContent = legal.mode === 'open' ? t('openHint') : t('contHint');
+    info.appendChild(prompt);
+    const ok = document.createElement('button');
+    ok.className = 'btn btn-primary';
+    ok.textContent = t('play');
+    ok.disabled = !(S.sel.up != null && S.sel.down != null);
+    if (S.sel.down == null) ok.textContent = t('needDown');
+    ok.onclick = () => {
+      send('act', { action: { type: 'open', downId: S.sel.down, upId: S.sel.up } }, (r) => {
+        if (!r.ok) { toast(r.error || t('invalid')); sfx.error(); }
+        S.sel = { down: null, up: null, receive: null };
+      });
+    };
+    btns.appendChild(ok);
+  }
+
+  if (legal.mode === 'respond') {
+    info.appendChild(mkSlot(t('recv'), 'receive'));
+    info.appendChild(mkSlot(t('up'), 'up'));
+    const pass = document.createElement('button');
+    pass.className = 'btn btn-ghost'; pass.textContent = t('passBtn');
+    pass.onclick = () => {
+      send('act', { action: { type: 'pass' } }, () => { S.sel = { down: null, up: null, receive: null }; });
+    };
+    const ok = document.createElement('button');
+    ok.className = 'btn btn-primary'; ok.textContent = t('play');
+    const atkIds = S.sel.receive != null ? (legal.attacksByReceive[S.sel.receive] || []) : [];
+    ok.disabled = S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
+    ok.onclick = () => {
+      send('act', { action: { type: 'respond', receiveId: S.sel.receive, upId: atkIds.length ? S.sel.up : null } }, (r) => {
+        if (!r.ok) { toast(r.error || t('invalid')); sfx.error(); }
+        S.sel = { down: null, up: null, receive: null };
+      });
+    };
+    btns.appendChild(pass);
+    btns.appendChild(ok);
+  }
+}
+
+function onTileClick(tid) {
+  const v = S.view;
+  const legal = v.legal;
+  if (!legal) return;
+  sfx.click();
+  if (legal.mode === 'open' || legal.mode === 'continue') {
+    if (S.sel.up === tid) S.sel.up = null;
+    else if (S.sel.down === tid) S.sel.down = null;
+    else if (S.sel.up == null && ((legal.attacks || []).includes(tid) || (legal.attacksNeedDown || []).includes(tid))) S.sel.up = tid;
+    else if (S.sel.up != null) S.sel.down = tid;
+    else { toast(t('cantAttack')); sfx.error(); return; }
+  } else if (legal.mode === 'respond') {
+    if (S.sel.receive === tid) { S.sel.receive = null; S.sel.up = null; }
+    else if (S.sel.receive == null && legal.receives.includes(tid)) S.sel.receive = tid;
+    else if (S.sel.receive != null && (legal.attacksByReceive[S.sel.receive] || []).includes(tid)) {
+      S.sel.up = S.sel.up === tid ? null : tid;
+    } else { toast(t('cantUse')); sfx.error(); return; }
+  }
+  renderHand(); renderActionBar();
+}
+
+// ═══ 事件 → 動畫 ═══
+function prepareAnims(evs, newView) {
+  const jobs = [];
+  const myS = mySeat();
+  for (const ev of evs) {
+    const pos = ev.seat != null ? posOfSeat(ev.seat, myS) : null;
+    const playIdx = ev.seat != null && newView.plays ? newView.plays[ev.seat].length - 1 : 0;
+    switch (ev.type) {
+      case 'dealt':
+        if (matchEndTimer) clearTimeout(matchEndTimer);
+        matchEndTimer = null;
+        jobs.push({ run: () => { S.dealAnimating = true; render(); hideOverlay(); anim.animateDeal(myS, () => { S.dealAnimating = false; render(); }); } });
+        jobs.push({ log: t('roundStart', { n: ev.round, name: seatName(ev.dealer) }) });
+        break;
+      case 'open': {
+        const downRect = ev.seat === myS && ev.down ? anim.handTileRect(ev.down.id) : null;
+        const upRect = ev.seat === myS ? anim.handTileRect(ev.up.id) : null;
+        jobs.push({ run: () => {
+          const from = anim.seatEdgeRect(pos);
+          if (ev.down) {
+            anim.flyEl(tileEl(null, { back: true }), downRect || from, anim.slotRect(pos, 'recv', playIdx));
+          }
+          anim.flyEl(tileEl(ev.up), upRect || from, anim.slotRect(pos, 'atk', playIdx), { dur: 400 });
+        } });
+        jobs.push({ log: t('attackLog', { name: seatName(ev.seat), tile: tileName(ev.up) }) + (ev.isContinue ? t('contLog') : '') });
+        break;
+      }
+      case 'respond': {
+        const rRect = ev.seat === myS ? anim.handTileRect(ev.receive.id) : null;
+        const uRect = ev.seat === myS ? anim.handTileRect(ev.up.id) : null;
+        jobs.push({ run: () => {
+          const from = anim.seatEdgeRect(pos);
+          anim.flyEl(tileEl(ev.receive), rRect || from, anim.slotRect(pos, 'recv', playIdx), { dur: 340 });
+          setTimeout(() => anim.flyEl(tileEl(ev.up), uRect || from, anim.slotRect(pos, 'atk', playIdx), { dur: 340 }), 130);
+        } });
+        jobs.push({ log: t('respondLog', { name: seatName(ev.seat), recv: tileName(ev.receive), up: tileName(ev.up) }) });
+        break;
+      }
+      case 'receivedOnly': {
+        const rRect = ev.seat === myS ? anim.handTileRect(ev.tile.id) : null;
+        jobs.push({ run: () => anim.flyEl(tileEl(ev.tile), rRect || anim.seatEdgeRect(pos), anim.slotRect(pos, 'recv', playIdx), { dur: 340 }) });
+        jobs.push({ log: t('recvOnlyLog', { name: seatName(ev.seat), tile: tileName(ev.tile) }) });
+        break;
+      }
+      case 'pass':
+        jobs.push({ run: () => anim.passStamp(pos) });
+        jobs.push({ log: t('passLog', { name: seatName(ev.seat) }) });
+        break;
+      case 'mustContinue':
+        jobs.push({ run: () => toast(t('mustCont', { name: seatName(ev.seat) })) });
+        break;
+      case 'agari':
+        jobs.push({ run: () => {
+          sfx.agari();
+          anim.confetti();
+          setTimeout(() => showRoundResult(ev), 900);
+        } });
+        jobs.push({ log: t('agariLog', { name: seatName(ev.seat), tile: tileName(ev.tile), pts: ev.points, dbl: ev.doubled ? t('dbl2') : '' }) });
+        break;
+      case 'fiveShi':
+        jobs.push({ run: () => { toast(t('fiveShiToast', { name: seatName(ev.seat) })); sfx.declare(); maybeDeclareChoice(newView); } });
+        jobs.push({ log: t('fiveShiLog', { name: seatName(ev.seat) }) });
+        break;
+      case 'handDeclare':
+        jobs.push({ run: () => showHandDeclare(ev) });
+        jobs.push({ log: t('handDeclLog', { name: seatName(ev.seat), shi: ev.shi, pts: ev.points }) });
+        break;
+      case 'tenShi':
+        jobs.push({ run: () => { showOverlay(`<h2>10し！</h2><p class="sub">${t('tenShiSub')}</p>`); sfx.win(); } });
+        break;
+      case 'declareChoice':
+        jobs.push({ run: () => { hideOverlay(); toast(ev.choice === 'redeal' ? t('choseRedeal', { name: seatName(ev.seat) }) : t('choseCont', { name: seatName(ev.seat) })); } });
+        break;
+      case 'redeal':
+        jobs.push({ run: () => toast(t('redealToast')) });
+        break;
+      case 'declarationsDone':
+        jobs.push({ run: () => hideOverlay() });
+        break;
+      case 'roundEnd':
+        if (ev.byHand) jobs.push({ run: () => showHandRoundEnd(ev) });
+        break;
+      case 'matchEnd':
+        jobs.push({ run: () => {
+          if (matchEndTimer) clearTimeout(matchEndTimer);
+          matchEndTimer = setTimeout(() => {
+            matchEndTimer = null;
+            if (S.view && S.view.phase === 'matchEnd') showMatchEnd(ev);
+          }, 1400);
+        } });
+        break;
+    }
+  }
+  return jobs;
+}
+
+function runAnims(jobs) {
+  for (const j of jobs) {
+    if (j.log) log(j.log);
+    if (j.run) {
+      try {
+        j.run();
+      } catch (error) {
+        console.error('animation job failed', error);
+      }
+    }
+  }
+}
+
+function maybeDeclareChoice(view) {
+  if (view && view.awaiter && view.awaiter.mode === 'declareChoice' && view.awaiter.seat === mySeat()) {
+    showOverlay(`
+      <h2>${t('fiveShiTitle')}</h2>
+      <p class="sub">${t('fiveShiSub')}</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="dcCont">${t('contBtn')}</button>
+        <button class="btn btn-ghost" id="dcRedeal">${t('redealBtn')}</button>
+      </div>`);
+    $('dcCont').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'continue' } }, () => hideOverlay());
+    $('dcRedeal').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'redeal' } }, () => hideOverlay());
+  } else {
+    toast(t('waitPartner'));
+  }
+}
+
+function showHandDeclare(ev) {
+  sfx.declare();
+  const tiles = (ev.others || []).map((tl) => `<div class="ptile" style="position:static">${tileEl(tl).outerHTML}</div>`).join('');
+  showOverlay(`
+    <h2>${t('handDeclTitle', { name: seatName(ev.seat), shi: ev.shi })}</h2>
+    <p class="sub">${t('handDeclSub')}</p>
+    <div class="res-tiles">${tiles || ''}</div>
+    <div class="big-points">+${ev.points}</div>`);
+  setTimeout(hideOverlay, 3200);
+}
+
+function showHandRoundEnd(ev) {
+  showOverlay(`
+    <h2>${t('roundEndHand')}</h2>
+    <p class="sub">${t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] })}</p>
+    <div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`);
+  $('btnNext').onclick = () => send('nextRound', {});
+}
+
+function showRoundResult(ev) {
+  const tileHtml = ev.tile ? tileEl(ev.tile).outerHTML : '';
+  const base = ev.doubled ? ev.points / 2 : ev.points;
+  showOverlay(`
+    <h2>${t('agariTitle')}</h2>
+    <p class="sub">${t('agariSub', { name: seatName(ev.seat) })}${ev.doubled ? t('dblSub') : ''}</p>
+    <div class="res-tiles">${tileHtml}</div>
+    ${ev.doubled ? '<div class="dbl-badge">× 2</div>' : ''}
+    <div class="formula">${t('formula', { base, dbl: ev.doubled ? ' ×2' : '', pts: ev.points })}</div>
+    <div class="big-points">+${ev.points}</div>
+    <p class="sub">${t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] })}</p>
+    <div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`);
+  $('btnNext').onclick = () => send('nextRound', {});
+}
+
+function showMatchEnd(ev) {
+  sfx.win();
+  anim.confetti(['#ffb63d', '#ffd76a', '#fff']);
+  const iWon = ev.winner === myTeam();
+  const isHost = mySeat() === S.room.host;
+  showOverlay(`
+    <h2>${iWon ? t('win') : t('lose')}</h2>
+    <p class="sub">${iWon ? t('winSub') : t('loseSub')}</p>
+    <div class="big-points">${ev.scores[myTeam()]} : ${ev.scores[1 - myTeam()]}</div>
+    ${isHost ? `<div class="btn-row">
+      <button class="btn btn-primary" id="btnRematch">${t('rematch')}</button>
+      <button class="btn btn-ghost" id="btnShuffle">${t('rematchShuffle')}</button>
+      <button class="btn btn-ghost" id="btnToLobby">${t('returnLobby')}</button>
+    </div>` : `<p class="sub">${t('waitingHostChoice')}</p>`}`);
+  if (isHost) {
+    $('btnRematch').onclick = () => { hideOverlay(); send('rematch', { mode: 'same' }); };
+    $('btnShuffle').onclick = () => { hideOverlay(); send('rematch', { mode: 'shuffle' }); };
+    $('btnToLobby').onclick = () => send('toLobby', {});
+  }
+}
+
+// ═══ 玩法說明 ═══
+const RULES = {
+  zh: `
+    <h3>🎯 目標</h3>
+    <p>4 人 2v2（對面是隊友）。隊伍先累積 <b>150 分</b>獲勝。出完手牌 = <b>あがり</b>，得分＝最後打出那張的分數。</p>
+    <h3>🀄 牌的種類（共 32 張）</h3>`,
+  en: `
+    <h3>🎯 Goal</h3>
+    <p>4 players, 2v2 (partner sits across). First team to <b>150 pts</b> wins. Emptying your hand = <b>agari</b>, scoring the points of your last played tile.</p>
+    <h3>🀄 Tiles (32 total)</h3>`,
+  ja: `
+    <h3>🎯 目的</h3>
+    <p>4人・2v2（対面がパートナー）。先に<b>150点</b>で勝利。手札を出し切ると<b>あがり</b>＝最後の駒の点数。</p>
+    <h3>🀄 駒の種類（全32枚）</h3>`,
+};
+const RULES2 = {
+  zh: `
+    <h3>🔄 回合流程</h3>
+    <ul>
+      <li><b>親</b>出牌：先伏下一枚<b>伏せ駒</b>（蓋牌），再出一枚<b>攻め</b>。</li>
+      <li>攻め依序問其他 3 人：能用<b>同種或王</b>接的人可以<b>受け</b>（王攻め無人可受），也可以<b>なし</b>（パス）。</li>
+      <li>有人受け → 那枚攻め被收走，受け的人蓋上自己的牌變新的攻め方，繼續攻め。</li>
+      <li>三家都なし → 攻め方再伏下一枚，並出新的攻め駒。</li>
+      <li>受け／攻め出的牌會累積排在自己面前的格子裡。</li>
+    </ul>
+    <h3>👑 王（超夢・夢幻）規則</h3>
+    <ul>
+      <li>可以<b>受け一般攻め</b>，但只有 2 張、很珍貴 — <b>不能接 し、香或王攻め</b>。</li>
+      <li>要<b>攻め出王</b>需滿足其中一項：場上有翻開的王 / 自己手上兩張王都在 / 它是最後一張あがり牌。</li>
+      <li><b>王攻め無人能受け</b>；攻め方須再伏下一枚並繼續攻め。</li>
+    </ul>
+    <h3>🀅 手役（發牌後自動判定）</h3>
+    <table class="yaku-table">
+      <tr><th>手役</th><th>效果</th></tr>
+      <tr><td>5し</td><td>搭檔決定：繼續 or 全部重發</td></tr>
+      <tr><td>6し</td><td>剩下 2 張取較高分的分數（同種×2），宣言者下回合當親</td></tr>
+      <tr><td>7し</td><td>最後 1 張分數 ×2</td></tr>
+      <tr><td>8し</td><td>100 分</td></tr>
+      <tr><td>10し</td><td>兩人合計 10 張し → 直接 150 分獲勝</td></tr>
+    </table>
+    <h3>💯 計分</h3>
+    <ul>
+      <li>あがり分數 = 最後打出的牌分數。</li>
+      <li>第 7（伏せ）+ 第 8（攻め）張同種連打あがり → <b>×2</b>。</li>
+      <li>贏的人（或手役宣言者）當下一回合的親。</li>
+    </ul>`,
+  en: `
+    <h3>🔄 Turn flow</h3>
+    <ul>
+      <li><b>Dealer</b> places one <b>facedown tile</b>, then one <b>attack</b>.</li>
+      <li>The attack asks the other 3 players in order: anyone holding the <b>same kind or an Ou</b> may <b>receive</b>, except against an Ou attack; players may also <b>pass</b>.</li>
+      <li>A receiver takes the attack tile, covers it with their own tile, and becomes the new attacker.</li>
+      <li>If all 3 pass, the attacker places another facedown tile and attacks again.</li>
+      <li>Played tiles accumulate in the slots in front of each player.</li>
+    </ul>
+    <h3>👑 Ou (Mewtwo / Mew) rules</h3>
+    <ul>
+      <li>Can <b>receive ordinary attacks</b>, but there are only 2 — they <b>cannot receive Shi, Kyo, or an Ou attack</b>.</li>
+      <li><b>Attacking with Ou</b> requires one of: an Ou is face-up on the field / you hold both Ou / it is your last (agari) tile.</li>
+      <li>An <b>Ou attack cannot be received</b>; the attacker places a facedown tile and attacks again.</li>
+    </ul>
+    <h3>🀅 Hand yaku (checked after dealing)</h3>
+    <table class="yaku-table">
+      <tr><th>Yaku</th><th>Effect</th></tr>
+      <tr><td>5-shi</td><td>Partner decides: continue or full redeal</td></tr>
+      <tr><td>6-shi</td><td>Higher of the 2 remaining tiles' points (×2 if same kind); declarer deals next</td></tr>
+      <tr><td>7-shi</td><td>Last tile's points ×2</td></tr>
+      <tr><td>8-shi</td><td>100 pts</td></tr>
+      <tr><td>10-shi</td><td>Both partners total 10 shi → instant 150-pt win</td></tr>
+    </table>
+    <h3>💯 Scoring</h3>
+    <ul>
+      <li>Agari score = points of the last played tile.</li>
+      <li>7th (facedown) + 8th (attack) tiles of the same kind for agari → <b>×2</b>.</li>
+      <li>The winner (or yaku declarer) deals next round.</li>
+    </ul>`,
+  ja: `
+    <h3>🔄 流れ</h3>
+    <ul>
+      <li><b>親</b>：<b>伏せ駒</b>を1枚伏せて置き、<b>攻め駒</b>を出す。</li>
+      <li>攻めは他の3人に順番に聞く：<b>同種か王</b>で受けられる（ただし王の攻めは誰も受けられない）、または<b>なし</b>。</li>
+      <li>受けた人は攻め駒を取り、自分の駒を出して新しい攻めになる。</li>
+      <li>全員なし → 攻めた人が伏せ駒を1枚置いて、続けて攻める。</li>
+      <li>出した駒は自分の前の枠に順番に並ぶ。</li>
+    </ul>
+    <h3>👑 王（ミュウツー・ミュウ）ルール</h3>
+    <ul>
+      <li>通常の攻めは<b>受けられる</b>が、<b>し・香・王の攻めは受けられない</b>（2枚しかない貴重な駒）。</li>
+      <li><b>王で攻める</b>には：場に表の王がある／手札に王2枚／それがあがり駒、のどれかが必要。</li>
+      <li><b>王の攻めは誰も受けられず</b>、攻めた人が伏せ駒を1枚置いて再び攻める。</li>
+    </ul>
+    <h3>🀅 手役（配牌後に自動判定）</h3>
+    <table class="yaku-table">
+      <tr><th>手役</th><th>効果</th></tr>
+      <tr><td>5し</td><td>パートナーが続行 or 配り直しを決める</td></tr>
+      <tr><td>6し</td><td>残り2枚の高い方の点数（同種なら×2）、宣言者が次の親</td></tr>
+      <tr><td>7し</td><td>最後の1枚の点数×2</td></tr>
+      <tr><td>8し</td><td>100点</td></tr>
+      <tr><td>10し</td><td>二人で10枚のし → 即150点で勝利</td></tr>
+    </table>
+    <h3>💯 得点</h3>
+    <ul>
+      <li>あがり点 ＝ 最後に出した駒の点数。</li>
+      <li>7枚目（伏せ）＋8枚目（攻め）が同種であがり → <b>×2</b>。</li>
+      <li>あがった人（手役宣言者）が次の親。</li>
+    </ul>`,
+};
+
+function buildRules() {
+  const unit = { zh: '枚', en: ' tiles', ja: '枚' }[L()];
+  const rows = KIND_LIST.map((k) => {
+    const m = MONS[KIND_MONS[k][0]];
+    return `<div class="rules-tile-row">
+      <img src="sprites/${m.sprite}.png">
+      <div><b>${MONS_NAME_BY_KIND(k)} ${KIND_NAME[k][L()]}</b><small>${KIND_COUNT[k]}${unit}・${KIND_PTS[k]}pt</small></div>
+    </div>`;
+  }).join('');
+  $('rulesBody').innerHTML = RULES[L()] + `<div class="rules-tiles">${rows}</div>` + RULES2[L()];
+}
+const KIND_MONS = { ou: ['mewtwo', 'mew'], hi: ['charizard'], kaku: ['dragonite'], kin: ['raichu'], gin: ['pikachu'], ba: ['ponyta'], kyo: ['rattata'], shi: ['pidgey'] };
+function MONS_NAME_BY_KIND(k) {
+  return KIND_MONS[k].map((m) => MONS[m][L()]).join('・');
+}
+
+function bindRules() {
+  const open = () => { buildRules(); $('rulesModal').classList.remove('hidden'); sfx.click(); };
+  $('btnRulesHome').onclick = open;
+  $('btnRulesGame').onclick = open;
+  $('btnRulesClose').onclick = () => $('rulesModal').classList.add('hidden');
+  $('rulesModal').onclick = (e) => { if (e.target.id === 'rulesModal') e.target.classList.add('hidden'); };
+}
+
+function bindLang() {
+  const update = () => { $('btnLangHome').textContent = '🌐 ' + LANG_NAMES[getLang()]; };
+  $('btnLangHome').onclick = () => { cycleLang(); update(); buildMatSlots(); render(); };
+  $('btnLangGame').onclick = () => { cycleLang(); update(); buildMatSlots(); render(); };
+  update();
+}
+
+// ═══ 聊天 ═══
+function addChat(msg) {
+  const box = $('chatLog');
+  const d = document.createElement('div');
+  d.className = 'chat-msg';
+  d.innerHTML = `<span class="chat-name"></span><span class="chat-text"></span>`;
+  d.querySelector('.chat-name').textContent = msg.name;
+  d.querySelector('.chat-text').textContent = msg.text;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function bindChat() {
+  $('btnChatToggle').onclick = () => {
+    S.chatOpen = !S.chatOpen;
+    $('chatPanel').classList.toggle('hidden', !S.chatOpen);
+    sfx.click();
+  };
+  const sendChat = () => {
+    const txt = $('chatInput').value.trim();
+    if (!txt) return;
+    send('chat', { text: txt });
+    $('chatInput').value = '';
+  };
+  $('btnChatSend').onclick = sendChat;
+  $('chatInput').addEventListener('keydown', (e) => e.key === 'Enter' && sendChat());
+}
+$('btnMute').onclick = () => {
+  const m = !window.__muted;
+  window.__muted = m;
+  setMuted(m);
+  $('btnMute').textContent = m ? '🔇' : '🔊';
+};
+
+// ═══ 主渲染 ═══
+function render() {
+  const inGame = S.room && S.view;
+  $('screen-home').classList.toggle('hidden', !!S.room || !!S.discord);
+  $('screen-lobby').classList.toggle('hidden', !(S.room && !S.view));
+  $('screen-game').classList.toggle('hidden', !inGame);
+  if (S.room && !S.view) renderLobby();
+  if (inGame) renderGame();
+  $('btnChatToggle').classList.toggle('hidden', !S.room);
+}
+
+// ═══ Discord ═══
+async function tryDiscord() {
+  const params = new URLSearchParams(location.search);
+  if (!params.get('frame_id')) return null;
+  try {
+    const cfg = await fetch('/api/discord-config').then((r) => r.json());
+    if (!cfg.clientId) return { error: 'no DISCORD_CLIENT_ID' };
+    const { DiscordSDK } = await import('/vendor/discord-sdk.js');
+    const sdk = new DiscordSDK(cfg.clientId);
+    await sdk.ready();
+    const { code } = await sdk.commands.authorize({
+      client_id: cfg.clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'],
+    });
+    const tok = await fetch('/api/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+    }).then((r) => r.json());
+    const auth = await sdk.commands.authenticate({ access_token: tok.access_token });
+    return { sdk, user: auth.user, instanceId: sdk.instanceId || sdk.channelId };
+  } catch (e) {
+    return { error: String(e && e.message || e) };
+  }
+}
+
+// ═══ 啟動 ═══
+async function boot() {
+  applyStatic();
+  buildMatSlots();
+  bindHome();
+  bindChat();
+  bindRules();
+  bindLang();
+  render();
+
+  const dc = await tryDiscord();
+  if (dc && !dc.error) {
+    S.discord = dc;
+    const name = (dc.user.global_name || dc.user.username || 'Trainer').slice(0, 16);
+    const token = S.session && S.session.dcInstance === dc.instanceId ? S.session.token : null;
+    send('dcJoin', { instanceId: dc.instanceId, name, token }, (r) => {
+      if (r.ok) {
+        S.session = { name, code: r.code, seat: r.seat, token: r.token, dcInstance: dc.instanceId };
+        S.you = r.seat;
+        saveSession(); render();
+      } else toast(r.error || t('joinRoomFail'));
+    });
+    return;
+  }
+  if (dc && dc.error) console.warn('discord init failed:', dc.error);
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('room') && S.session && S.session.name) {
+    $('nameInput').value = S.session.name;
+    $('btnJoin').click();
+  }
+}
+boot();
