@@ -9,6 +9,7 @@
     "test:rematch": "node test/rematch.js",
     "test:lobby": "node test/lobby.js",
     "test:spectator": "node test/spectator.js",
+    "test:reconnect": "node test/reconnect_act.js",
     "test:bot": "node test/bot_strength.js"
   },
   "engines": {

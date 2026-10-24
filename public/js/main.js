@@ -10,6 +10,7 @@ let matchEndTimer = null;
 
 const S = {
   session: JSON.parse(localStorage.getItem('pgoita') || 'null'),
+  attached: false,
   you: null,
   me: null,
   spectator: false,
@@ -98,17 +99,125 @@ socket.on('state', (st) => {
   }
 });
 socket.on('chat', (msg) => addChat(msg));
-socket.on('connect_error', () => toast(t('connFail')));
-socket.on('disconnect', () => toast(t('connLost')));
+socket.on('connect_error', () => {
+  S.attached = false;
+  updateAttachedUi();
+  toast(t('connFail'));
+});
+socket.on('disconnect', () => {
+  S.attached = false;
+  updateAttachedUi();
+  toast(t('connLost'));
+});
 socket.on('connect', () => {
   if (S.session && S.session.code && S.room) {
-    send('join', { code: S.session.code, name: S.session.name, token: S.session.token }, (r) => {
-      if (!r.ok && S.discord) send('dcJoin', { instanceId: S.discord.instanceId, name: S.session.name, token: S.session.token }, () => {});
-    });
+    rejoin(() => {});
   }
 });
 
 function send(ev, payload, cb) { socket.emit(ev, payload, cb || (() => {})); }
+const membershipErrors = new Set(['NOT_IN_ROOM', 'NOT_SEATED']);
+
+function appendReconnectHint(target) {
+  if (S.attached || !target || target.querySelector('.reconnecting-hint')) return;
+  const hint = document.createElement('span');
+  hint.className = 'reconnecting-hint';
+  hint.textContent = t('reconnecting');
+  target.appendChild(hint);
+}
+
+function updateAttachedUi() {
+  if ($('actionbar')) renderActionBar();
+  for (const id of ['dcCont', 'dcRedeal', 'btnNext', 'btnRematch', 'btnShuffle', 'btnToLobby']) {
+    const button = $(id);
+    if (button) button.disabled = !S.attached;
+  }
+  const card = $('overlayCard');
+  if (!card) return;
+  const existing = card.querySelector('.reconnecting-hint');
+  if (!S.attached && !$('overlay').classList.contains('hidden') && !existing) {
+    const hint = document.createElement('p');
+    hint.className = 'sub reconnecting-hint';
+    hint.textContent = t('reconnecting');
+    card.appendChild(hint);
+  } else if (S.attached && existing) existing.remove();
+}
+
+function markAttached(result) {
+  S.attached = true;
+  if (result && S.session) {
+    S.session = {
+      ...S.session,
+      code: result.code || S.session.code,
+      token: result.token || S.session.token,
+      seat: result.seat,
+      me: result.me,
+    };
+    S.you = typeof result.seat === 'number' ? result.seat : null;
+    S.me = result.me;
+    saveSession();
+  }
+  updateAttachedUi();
+}
+
+function rejoin(cb = () => {}) {
+  S.attached = false;
+  updateAttachedUi();
+  if (!S.session || !S.session.code || !S.session.token) {
+    cb({ ok: false });
+    return;
+  }
+  const joined = (result) => {
+    if (!result.ok && S.discord) {
+      send('dcJoin', {
+        instanceId: S.discord.instanceId,
+        name: S.session.name,
+        token: S.session.token,
+      }, finish);
+      return;
+    }
+    finish(result);
+  };
+  const finish = (result) => {
+    if (result && result.ok) markAttached(result);
+    else updateAttachedUi();
+    cb(result || { ok: false });
+  };
+  send('join', {
+    code: S.session.code,
+    name: S.session.name,
+    token: S.session.token,
+  }, joined);
+}
+
+function sendGameAction(ev, payload, cb = () => {}) {
+  let retried = false;
+  const emit = () => send(ev, payload, (result) => {
+    if (result && !result.ok && membershipErrors.has(result.error)) {
+      if (!retried) {
+        retried = true;
+        rejoin((joined) => {
+          if (joined.ok) emit();
+          else {
+            S.attached = false;
+            updateAttachedUi();
+            cb({ ok: false });
+          }
+        });
+        return;
+      }
+      S.attached = false;
+      updateAttachedUi();
+      cb({ ok: false });
+      return;
+    }
+    if (result && result.ok) S.attached = true;
+    updateAttachedUi();
+    cb(result || { ok: false });
+  });
+  emit();
+}
+
 function renameFrom(inputId) {
   send('rename', { name: $(inputId).value }, (result) => {
     if (!result.ok) return toast(result.error || t('renameFail'));
@@ -133,6 +242,7 @@ function bindHome() {
       S.session = { name, code: r.code, seat: r.seat, token: r.token, me: r.me };
       S.you = typeof r.seat === 'number' ? r.seat : null;
       S.me = r.me;
+      markAttached(r);
       saveSession(); setRoomUrl(r.code); render();
     });
   };
@@ -146,6 +256,7 @@ function bindHome() {
       S.session = { name, code: r.code, seat: r.seat, token: r.token, me: r.me };
       S.you = typeof r.seat === 'number' ? r.seat : null;
       S.me = r.me;
+      markAttached(r);
       saveSession(); setRoomUrl(r.code); render();
     });
   };
@@ -169,6 +280,7 @@ function renderLobby() {
   };
   $('btnLeaveLobby').onclick = () => {
     send('leave', {});
+    S.attached = false;
     S.session = null; S.you = null; saveSession();
     S.me = null; S.spectator = false; S.room = null; S.view = null;
     history.replaceState(null, '', location.pathname);
@@ -380,6 +492,7 @@ function renderHand() {
           if (legal.receives.includes(tl.id)) el.classList.add('legal'); else el.classList.add('disabled');
         } else {
           if (S.sel.receive === tl.id) el.classList.add('selected');
+          else if (S.sel.up === tl.id) el.classList.add('selected');
           else {
             const atks = legal.attacksByReceive[S.sel.receive] || [];
             if (atks.includes(tl.id)) el.classList.add('legal'); else el.classList.add('disabled');
@@ -415,6 +528,10 @@ function renderActionBar() {
       info.innerHTML = `<span style="color:var(--ink-soft)">${t('waitAct', { name: seatName(v.awaiter.seat), mode: who })}</span>`;
       bar.classList.remove('hidden');
     }
+    if (!S.attached && v) {
+      bar.classList.remove('hidden');
+      appendReconnectHint(info);
+    }
     return;
   }
   bar.classList.remove('hidden');
@@ -443,11 +560,11 @@ function renderActionBar() {
     const ok = document.createElement('button');
     ok.className = 'btn btn-primary';
     ok.textContent = t('play');
-    ok.disabled = !(S.sel.up != null && S.sel.down != null);
+    ok.disabled = !S.attached || !(S.sel.up != null && S.sel.down != null);
     if (S.sel.down == null) ok.textContent = t('needDown');
     else if (S.sel.up == null) ok.textContent = t('needUp');
     ok.onclick = () => {
-      send('act', { action: { type: 'open', downId: S.sel.down, upId: S.sel.up } }, (r) => {
+      sendGameAction('act', { action: { type: 'open', downId: S.sel.down, upId: S.sel.up } }, (r) => {
         if (!r.ok) {
           toast(r.error || t('invalid'));
           sfx.error();
@@ -466,15 +583,19 @@ function renderActionBar() {
     info.appendChild(mkSlot(t('up'), 'up'));
     const pass = document.createElement('button');
     pass.className = 'btn btn-ghost'; pass.textContent = t('passBtn');
+    pass.disabled = !S.attached;
     pass.onclick = () => {
-      send('act', { action: { type: 'pass' } }, () => { S.sel = { down: null, up: null, receive: null }; });
+      sendGameAction('act', { action: { type: 'pass' } }, (r) => {
+        if (!r.ok) return toast(r.error || t('invalid'));
+        S.sel = { down: null, up: null, receive: null };
+      });
     };
     const ok = document.createElement('button');
     ok.className = 'btn btn-primary'; ok.textContent = t('play');
     const atkIds = S.sel.receive != null ? (legal.attacksByReceive[S.sel.receive] || []) : [];
-    ok.disabled = S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
+    ok.disabled = !S.attached || S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
     ok.onclick = () => {
-      send('act', { action: { type: 'respond', receiveId: S.sel.receive, upId: atkIds.length ? S.sel.up : null } }, (r) => {
+      sendGameAction('act', { action: { type: 'respond', receiveId: S.sel.receive, upId: atkIds.length ? S.sel.up : null } }, (r) => {
         if (!r.ok) {
           toast(r.error || t('invalid'));
           sfx.error();
@@ -488,6 +609,7 @@ function renderActionBar() {
     btns.appendChild(pass);
     btns.appendChild(ok);
   }
+  appendReconnectHint(info);
 }
 
 function onTileClick(tid) {
@@ -638,8 +760,15 @@ function maybeDeclareChoice(view) {
         <button class="btn btn-primary" id="dcCont">${t('contBtn')}</button>
         <button class="btn btn-ghost" id="dcRedeal">${t('redealBtn')}</button>
       </div>`);
-    $('dcCont').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'continue' } }, () => hideOverlay());
-    $('dcRedeal').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'redeal' } }, () => hideOverlay());
+    $('dcCont').onclick = () => sendGameAction('act', { action: { type: 'declareChoice', choice: 'continue' } }, (r) => {
+      if (r.ok) hideOverlay();
+      else toast(r.error || t('invalid'));
+    });
+    $('dcRedeal').onclick = () => sendGameAction('act', { action: { type: 'declareChoice', choice: 'redeal' } }, (r) => {
+      if (r.ok) hideOverlay();
+      else toast(r.error || t('invalid'));
+    });
+    updateAttachedUi();
   } else if (!S.spectator) {
     toast(t('waitPartner'));
   }
@@ -667,7 +796,10 @@ function showHandRoundEnd(ev) {
     <h2>${t('roundEndHand')}</h2>
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
-  if (!S.spectator) $('btnNext').onclick = () => send('nextRound', {});
+  if (!S.spectator) $('btnNext').onclick = () => sendGameAction('nextRound', {}, (r) => {
+    if (!r.ok) toast(r.error || t('invalid'));
+  });
+  updateAttachedUi();
 }
 
 function showRoundResult(ev) {
@@ -689,7 +821,10 @@ function showRoundResult(ev) {
     <div class="big-points">+${ev.points}</div>
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
-  if (!S.spectator) $('btnNext').onclick = () => send('nextRound', {});
+  if (!S.spectator) $('btnNext').onclick = () => sendGameAction('nextRound', {}, (r) => {
+    if (!r.ok) toast(r.error || t('invalid'));
+  });
+  updateAttachedUi();
 }
 
 function showMatchEnd(ev) {
@@ -708,10 +843,19 @@ function showMatchEnd(ev) {
       <button class="btn btn-ghost" id="btnToLobby">${t('returnLobby')}</button>
     </div>` : ''}`);
   if (isHost) {
-    $('btnRematch').onclick = () => { hideOverlay(); send('rematch', { mode: 'same' }); };
-    $('btnShuffle').onclick = () => { hideOverlay(); send('rematch', { mode: 'shuffle' }); };
-    $('btnToLobby').onclick = () => send('toLobby', {});
+    $('btnRematch').onclick = () => sendGameAction('rematch', { mode: 'same' }, (r) => {
+      if (r.ok) hideOverlay();
+      else toast(r.error || t('invalid'));
+    });
+    $('btnShuffle').onclick = () => sendGameAction('rematch', { mode: 'shuffle' }, (r) => {
+      if (r.ok) hideOverlay();
+      else toast(r.error || t('invalid'));
+    });
+    $('btnToLobby').onclick = () => sendGameAction('toLobby', {}, (r) => {
+      if (!r.ok) toast(r.error || t('invalid'));
+    });
   }
+  updateAttachedUi();
 }
 
 // ═══ 玩法說明 ═══
@@ -972,6 +1116,7 @@ async function boot() {
         S.you = typeof r.seat === 'number' ? r.seat : null;
         S.me = r.me;
         if (S.room) S.discordLoading = false;
+        markAttached(r);
         saveSession(); render();
       } else {
         S.discord = null;

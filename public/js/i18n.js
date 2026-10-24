@@ -35,6 +35,7 @@ const DICT = {
   copied:       { zh: '邀請連結已複製', en: 'Invite link copied', ja: 'リンクをコピーしました' },
   connFail:     { zh: '連線失敗，稍後再試', en: 'Connection failed, retrying…', ja: '接続失敗、再接続中…' },
   connLost:     { zh: '連線中斷，嘗試重連…', en: 'Disconnected, reconnecting…', ja: '切断、再接続中…' },
+  reconnecting: { zh: '重新連線中…', en: 'Reconnecting…', ja: '再接続中…' },
   redealToast:  { zh: '重新發牌…', en: 'Redealing…', ja: '配り直し…' },
   waitPartner:  { zh: '等待搭檔決定…', en: 'Waiting for partner…', ja: 'パートナーの決定待ち…' },
   cantAttack:   { zh: '這張不能當攻め', en: 'Cannot attack with this', ja: 'この駒は攻めに使えません' },

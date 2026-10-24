@@ -77,6 +77,16 @@ const cleanName = (name, fallback) => String(name || '').trim().slice(0, 16) || 
 const eligibleMembers = (room) => room.members.filter((member) => !member.spectate).slice(0, 4);
 const isHostSocket = (room, socket) => socket.data.member === room.hostMember;
 
+function startedSeatForSocket(socket, requireSeat = true) {
+  const code = socket.data.roomCode;
+  const member = socket.data.member;
+  const room = code && member ? rooms.get(code) : null;
+  if (!room || !member) return { room, seat: null, error: 'NOT_IN_ROOM' };
+  const seat = room.started ? room.seats.indexOf(member) : -1;
+  if (seat < 0 && requireSeat) return { room, seat, error: 'NOT_SEATED' };
+  return { room, seat, member, error: null };
+}
+
 function refreshHostSeat(room) {
   room.host = room.started && room.hostMember ? room.seats.indexOf(room.hostMember) : -1;
 }
@@ -412,13 +422,20 @@ io.on('connection', (socket) => {
   });
 
   socket.on('act', ({ action }, cb) => {
-    const room = rooms.get(socket.data.roomCode);
-    const seat = socket.data.seat;
-    if (!room || !room.game || seat == null || room.seats[seat] !== socket.data.member) {
-      return cb && cb({ ok: false });
-    }
+    const { room, seat, error } = startedSeatForSocket(socket);
+    const reject = (reason) => {
+      console.warn('act rejected', {
+        code: socket.data.roomCode || null,
+        seat,
+        reason,
+        type: action && action.type,
+      });
+      return cb && cb({ ok: false, error: reason });
+    };
+    if (error) return reject(error);
+    if (!room.game) return reject('NOT_IN_ROOM');
     const res = room.game.act(seat, action);
-    if (!res.ok) return cb && cb({ ok: false, error: res.error });
+    if (!res.ok) return reject(res.error);
     room.lastActive = Date.now();
     if (cb) cb({ ok: true });
     broadcast(room, res.events);
@@ -426,10 +443,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('nextRound', (_q, cb) => {
-    const room = rooms.get(socket.data.roomCode);
-    const seat = socket.data.seat;
-    if (!room || !room.game || seat == null || room.seats[seat] !== socket.data.member ||
-      room.game.phase !== 'roundEnd') return cb && cb({ ok: false });
+    const { room, error } = startedSeatForSocket(socket);
+    if (error) return cb && cb({ ok: false, error });
+    if (!room.game || room.game.phase !== 'roundEnd') return cb && cb({ ok: false });
     const res = room.game.startNextRound();
     if (!res.ok) return cb && cb({ ok: false });
     if (cb) cb({ ok: true });
@@ -438,8 +454,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('rematch', ({ mode = 'same' } = {}, cb) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || !isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd' ||
+    const { room, error } = startedSeatForSocket(socket, false);
+    if (error) return cb && cb({ ok: false, error });
+    if (!isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd' ||
       !['same', 'shuffle'].includes(mode)) {
       return cb && cb({ ok: false });
     }
@@ -463,8 +480,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('toLobby', (_q, cb) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || !isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd') {
+    const { room, error } = startedSeatForSocket(socket, false);
+    if (error) return cb && cb({ ok: false, error });
+    if (!isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd') {
       return cb && cb({ ok: false });
     }
     if (room.botTimer) clearTimeout(room.botTimer);
