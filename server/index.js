@@ -37,6 +37,7 @@ app.post('/api/token', async (req, res) => {
         code,
       }),
     });
+    if (!r.ok) console.warn('discord token exchange failed', r.status);
     const data = await r.json();
     res.status(r.status).json(data);
   } catch (e) {

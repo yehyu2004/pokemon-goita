@@ -807,14 +807,26 @@ async function tryDiscord() {
     const { DiscordSDK } = await import('/vendor/discord-sdk.js');
     const sdk = new DiscordSDK(cfg.clientId);
     await sdk.ready();
-    const { code } = await sdk.commands.authorize({
-      client_id: cfg.clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'],
-    });
-    const tok = await fetch('/api/token', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
-    }).then((r) => r.json());
-    const auth = await sdk.commands.authenticate({ access_token: tok.access_token });
-    return { sdk, user: auth.user, instanceId: sdk.instanceId || sdk.channelId };
+    const instanceId = sdk.instanceId || sdk.channelId;
+    try {
+      const { code } = await sdk.commands.authorize({
+        client_id: cfg.clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'],
+      });
+      const tokenResponse = await fetch('/api/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+      });
+      const tok = await tokenResponse.json();
+      if (!tokenResponse.ok) {
+        throw new Error((tok && tok.error) || `Discord token exchange failed (${tokenResponse.status})`);
+      }
+      if (!tok || !tok.access_token) {
+        throw new Error((tok && tok.error) || `Discord token response missing access_token (${tokenResponse.status})`);
+      }
+      const auth = await sdk.commands.authenticate({ access_token: tok.access_token });
+      return { sdk, user: auth.user, instanceId };
+    } catch (e) {
+      return { sdk, user: null, instanceId, authError: String(e && e.message || e) };
+    }
   } catch (e) {
     return { error: String(e && e.message || e) };
   }
@@ -833,7 +845,11 @@ async function boot() {
   const dc = await tryDiscord();
   if (dc && !dc.error) {
     S.discord = dc;
-    const name = (dc.user.global_name || dc.user.username || 'Trainer').slice(0, 16);
+    const name = (dc.user
+      ? (dc.user.global_name || dc.user.username || 'Trainer')
+      : ((S.session && S.session.name) || ('Trainer ' + (100 + Math.floor(Math.random() * 900)))))
+      .slice(0, 16);
+    if (dc.authError) console.warn('discord auth failed, continuing as guest:', dc.authError);
     const token = S.session && S.session.dcInstance === dc.instanceId ? S.session.token : null;
     send('dcJoin', { instanceId: dc.instanceId, name, token }, (r) => {
       if (r.ok) {
