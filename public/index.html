@@ -12,12 +12,6 @@
 
     <!-- ═══ 首頁 ═══ -->
     <section id="screen-home" class="screen">
-      <div class="bg-cloud c1"></div>
-      <div class="bg-cloud c2"></div>
-      <div class="bg-cloud c3"></div>
-      <div class="bg-sparkle s1">✦</div>
-      <div class="bg-sparkle s2">✦</div>
-      <div class="bg-sparkle s3">✦</div>
       <div class="home-card">
         <div class="logo-wrap">
           <div class="logo-tiles">
@@ -28,14 +22,6 @@
           <h1 class="logo">ポケモン<span class="logo-sub">ごいた</span></h1>
         </div>
         <p class="tagline" data-i18n="tagline">能登傳承桌遊 ごいた × 寶可夢 — 4 人連線 2v2 對戰</p>
-        <div class="feature-list">
-          <span class="feat">🌐 <b data-i18n="feat1">線上對戰</b></span>
-          <span class="feat">🤖 <b data-i18n="feat2">CPU 補位</b></span>
-          <span class="feat">💬 <b data-i18n="feat3">聊天</b></span>
-          <span class="feat">✨ <b data-i18n="feat4">動畫音效</b></span>
-          <span class="feat">📖 <b data-i18n="feat5">規則說明</b></span>
-          <span class="feat">🎮 <b data-i18n="feat6">Discord</b></span>
-        </div>
         <input id="nameInput" class="text-input" data-i18n-ph="namePh" placeholder="你的名字" maxlength="16" autocomplete="off">
         <button id="btnCreate" class="btn btn-primary" data-i18n="create">建立房間</button>
         <div class="join-row">
@@ -59,40 +45,42 @@
 
     <!-- ═══ 大廳 ═══ -->
     <section id="screen-lobby" class="screen hidden">
-      <div class="lobby-top">
-        <div class="room-code-box">
-          <span class="room-code-label" data-i18n="roomCode">房間代碼</span>
-          <span id="roomCode" class="room-code">----</span>
-          <button id="btnCopyLink" class="btn btn-small" data-i18n="copyLink">複製邀請連結</button>
-        </div>
-        <div class="lobby-top-actions">
-          <button id="btnRulesLobby" class="btn btn-ghost" data-i18n="rules">📖 玩法說明</button>
-          <button id="btnLeaveLobby" class="btn btn-ghost" data-i18n="leave">離開</button>
-        </div>
-      </div>
-      <div class="member-sections">
-        <section class="member-section">
-          <h2 id="eligibleTitle"></h2>
-          <div id="playerList" class="member-list"></div>
-        </section>
-        <section class="member-section">
-          <h2 id="spectatorTitle"></h2>
-          <div id="spectatorList" class="member-list"></div>
-        </section>
-      </div>
-      <div class="lobby-controls">
-        <div class="lobby-identity">
-          <div class="rename-inline">
-            <input id="lobbyRenameInput" class="text-input" maxlength="16" autocomplete="off">
-            <button id="btnRenameLobby" class="btn btn-small" data-i18n="rename">改名</button>
+      <div class="lobby-card">
+        <div class="lobby-top">
+          <div class="room-code-box">
+            <span class="room-code-label" data-i18n="roomCode">房間代碼</span>
+            <span id="roomCode" class="room-code">----</span>
+            <button id="btnCopyLink" class="btn" data-i18n="copyLink">複製邀請連結</button>
           </div>
-          <button id="btnSpectate" class="btn btn-ghost"></button>
+          <div class="lobby-top-actions">
+            <button id="btnRulesLobby" class="btn btn-ghost" data-i18n="rules">📖 玩法說明</button>
+            <button id="btnLeaveLobby" class="btn btn-ghost" data-i18n="leave">離開</button>
+          </div>
         </div>
-        <div class="lobby-actions">
-          <button id="btnAddBot" class="btn btn-ghost" data-i18n="addCpu">＋ CPU 加入</button>
-          <button id="btnStart" class="btn btn-primary" disabled></button>
+        <div class="member-sections">
+          <section class="member-section">
+            <h2 id="eligibleTitle"></h2>
+            <div id="playerList" class="member-list"></div>
+          </section>
+          <section class="member-section">
+            <h2 id="spectatorTitle"></h2>
+            <div id="spectatorList" class="member-list spectator-list"></div>
+          </section>
         </div>
-        <p id="startStatus"></p>
+        <div class="lobby-controls">
+          <div class="lobby-identity">
+            <div class="rename-inline">
+              <input id="lobbyRenameInput" class="text-input" maxlength="16" autocomplete="off">
+              <button id="btnRenameLobby" class="btn" data-i18n="rename">改名</button>
+            </div>
+            <button id="btnSpectate" class="btn btn-ghost"></button>
+          </div>
+          <div class="lobby-actions">
+            <button id="btnAddBot" class="btn btn-ghost" data-i18n="addCpu">＋ CPU 加入</button>
+            <button id="btnStart" class="btn btn-primary" disabled></button>
+            <p id="startStatus"></p>
+          </div>
+        </div>
       </div>
     </section>
 

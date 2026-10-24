@@ -1,21 +1,19 @@
-// 動動畫：飛駒（FLIP）、なし戳章、紙花、分數跳動、發牌
-// 所有座標以「舞台單位」（1280×760 邏輯像素）計算，與縮放無關
+// 動畫：飛駒（FLIP）、なし戳章、紙花、分數跳動、發牌
 import { tileEl, ptileEl } from './meta.js';
 import { sfx } from './sfx.js';
 
 const stage = () => document.getElementById('stage');
 const fx = () => document.getElementById('fx');
-const scale = () => stage().getBoundingClientRect().width / 1280;
 
-// viewport rect → 舞台座標（中心點 + 舞台單位寬高）
+// viewport rect → 舞台座標（中心點 + CSS 像素寬高）
 function toStage(rect) {
   const root = stage().getBoundingClientRect();
-  const s = scale();
   return {
-    x: (rect.left - root.left) / s + rect.width / s / 2,
-    y: (rect.top - root.top) / s + rect.height / s / 2,
-    w: rect.width / s,
-    h: rect.height / s,
+    x: rect.left - root.left + rect.width / 2,
+    y: rect.top - root.top + rect.height / 2,
+    w: rect.width,
+    h: rect.height,
+    rotation: rect.rotation || 0,
   };
 }
 
@@ -28,18 +26,22 @@ export function flyEl(el, fromRect, toRect, { dur = 380, lift = 46, onLand } = {
   el.classList.add('fly-tile');
   el.style.left = '0px'; el.style.top = '0px';
   el.style.margin = '0';
-  const s = scale();
-  const ew = el.getBoundingClientRect().width / s, eh = el.getBoundingClientRect().height / s;
   stage().appendChild(el);
+  const rect = el.getBoundingClientRect();
+  const ew = rect.width, eh = rect.height;
   const fx0 = f.x - ew / 2, fy0 = f.y - eh / 2;
   const tx = t.x - ew / 2, ty = t.y - eh / 2;
   const dx = tx - fx0, dy = ty - fy0;
   const mx = fx0 + dx * 0.55, my = fy0 + dy * 0.55 - lift;
+  const sideways = Math.abs(t.rotation) === 90;
+  const scaleX = (sideways ? t.h : t.w) / ew;
+  const scaleY = (sideways ? t.w : t.h) / eh;
+  const transform = (x, y, factor) => `translate(${x}px,${y}px) rotate(${t.rotation}deg) scale(${scaleX * factor},${scaleY * factor})`;
   sfx.whoosh();
   const anim = el.animate([
-    { transform: `translate(${fx0}px,${fy0}px) rotate(-10deg) scale(.92)`, opacity: .75 },
-    { transform: `translate(${mx}px,${my}px) rotate(6deg) scale(1.04)`, opacity: 1, offset: 0.62 },
-    { transform: `translate(${tx}px,${ty}px) rotate(0deg) scale(1)`, opacity: 1 },
+    { transform: `${transform(fx0, fy0, .92)} rotate(-10deg)`, opacity: .75 },
+    { transform: `${transform(mx, my, 1.04)} rotate(6deg)`, opacity: 1, offset: 0.62 },
+    { transform: transform(tx, ty, 1), opacity: 1 },
   ], { duration: dur, easing: 'cubic-bezier(.22,.85,.3,1)' });
   anim.onfinish = () => {
     el.remove();
@@ -52,8 +54,11 @@ export function flyEl(el, fromRect, toRect, { dur = 380, lift = 46, onLand } = {
 export function slotRect(pos, row, i) {
   const slot = document.querySelector(`.p-slot[data-pos="${pos}"][data-row="${row}"][data-i="${i}"]`);
   if (!slot) return null;
-  const r = slot.getBoundingClientRect();
-  return { left: r.left + r.width / 2 - 23, top: r.top + r.height / 2 - 29, width: 46, height: 58 };
+  const box = (slot.querySelector('.ptile') || slot).getBoundingClientRect();
+  return {
+    top: box.top, left: box.left, width: box.width, height: box.height,
+    rotation: pos === 'top' ? 180 : pos === 'left' ? 90 : pos === 'right' ? -90 : 0,
+  };
 }
 
 export function seatEdgeRect(pos) {
@@ -69,20 +74,22 @@ export function handTileRect(tid) {
 
 // 發牌：32 張由中央飛向四方（目標＝各方放牌區）
 export function animateDeal(yourSeat, done) {
-  const c = { x: 640, y: 334 };
+  const bounds = stage().getBoundingClientRect();
+  const width = bounds.width, height = bounds.height;
+  const c = { x: width / 2, y: height / 2 };
   let i = 0;
   const iv = setInterval(() => {
     const seat = (i + yourSeat) % 4;
     const pos = ['bottom', 'right', 'top', 'left'][(seat - yourSeat + 4) % 4];
     const el = tileEl(null, { back: true });
-    el.classList.add('fly-tile');
+    el.classList.add('fly-tile', 'deal-tile');
     el.style.left = '0'; el.style.top = '0';
     stage().appendChild(el);
     const targets = {
-      bottom: { x: 520 + Math.random() * 240, y: 553 },
-      right:  { x: 847, y: 220 + Math.random() * 230 },
-      top:    { x: 520 + Math.random() * 240, y: 115 },
-      left:   { x: 433, y: 220 + Math.random() * 230 },
+      bottom: { x: width * (.42 + Math.random() * .16), y: height * .82 },
+      right:  { x: width * .78, y: height * (.42 + Math.random() * .16) },
+      top:    { x: width * (.42 + Math.random() * .16), y: height * .16 },
+      left:   { x: width * .22, y: height * (.42 + Math.random() * .16) },
     };
     const t = targets[pos];
     const dx = t.x - c.x, dy = t.y - c.y;
@@ -119,13 +126,14 @@ export function passStamp(pos) {
 
 export function confetti(colors = ['#ffb63d', '#38a9e0', '#ff7d9c', '#5ad07a', '#c9a9ef']) {
   const cvs = fx();
-  cvs.width = 1280; cvs.height = 760;
+  const { width, height } = stage().getBoundingClientRect();
+  cvs.width = Math.round(width); cvs.height = Math.round(height);
   const ctx = cvs.getContext('2d');
   const parts = [];
   for (let i = 0; i < 160; i++) {
     parts.push({
-      x: 640 + (Math.random() - .5) * 200,
-      y: 380 + (Math.random() - .5) * 80,
+      x: width / 2 + (Math.random() - .5) * Math.min(200, width * .16),
+      y: height / 2 + (Math.random() - .5) * Math.min(80, height * .1),
       vx: (Math.random() - .5) * 14,
       vy: -Math.random() * 15 - 4,
       w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
@@ -136,11 +144,11 @@ export function confetti(colors = ['#ffb63d', '#38a9e0', '#ff7d9c', '#5ad07a', '
   let last = performance.now();
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
-    ctx.clearRect(0, 0, 1280, 760);
+    ctx.clearRect(0, 0, width, height);
     let alive = false;
     for (const p of parts) {
       p.vy += 22 * dt; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= dt * 0.55;
-      if (p.life > 0 && p.y < 800) {
+      if (p.life > 0 && p.y < height + 30) {
         alive = true;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
@@ -151,7 +159,7 @@ export function confetti(colors = ['#ffb63d', '#38a9e0', '#ff7d9c', '#5ad07a', '
       }
     }
     if (alive) requestAnimationFrame(frame);
-    else ctx.clearRect(0, 0, 1280, 760);
+    else ctx.clearRect(0, 0, width, height);
   }
   requestAnimationFrame(frame);
 }

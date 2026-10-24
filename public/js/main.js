@@ -30,14 +30,6 @@ const myTeam = () => (mySeat() % 2 === 0 ? 0 : 1);
 const L = () => getLang();
 const tileName = (tile) => (tile ? `${MONS[tile.mon][L()]}（${KIND_NAME[tile.kind][L()]}）` : '');
 
-// ═══ 舞台縮放 ═══
-function fit() {
-  const s = Math.min(innerWidth / 1280, innerHeight / 760);
-  $('stage').style.transform = `scale(${s})`;
-}
-addEventListener('resize', fit);
-fit();
-
 // ═══ 小工具 ═══
 function toast(msg) {
   const d = document.createElement('div');
@@ -182,10 +174,9 @@ function renderLobby() {
   const isHost = !!(members[S.me] && members[S.me].host);
   const own = members[S.me];
   $('eligibleTitle').textContent = t('playersN', { n: eligible.length });
-  $('spectatorTitle').textContent = t('spectators');
   const renderMember = (member, index, spectator) => {
     const row = document.createElement('div');
-    row.className = 'member-row' + (member.connected ? '' : ' offline');
+    row.className = 'member-row' + (spectator ? ' member-chip' : '') + (member.connected ? '' : ' offline');
     const name = document.createElement('span');
     name.className = 'member-name';
     name.textContent = member.name + (member.connected ? '' : t('offline'));
@@ -214,15 +205,33 @@ function renderLobby() {
     }
     return row;
   };
-  $('playerList').replaceChildren();
-  $('spectatorList').replaceChildren();
-  for (let index = 0; index < members.length; index++) {
-    const member = members[index];
-    const isEligible = eligible.includes(index);
-    (isEligible ? $('playerList') : $('spectatorList')).appendChild(renderMember(member, index, !isEligible));
+  const playerList = $('playerList');
+  const spectatorList = $('spectatorList');
+  const spectatorSection = spectatorList.closest('.member-section');
+  playerList.replaceChildren();
+  spectatorList.replaceChildren();
+  for (let slot = 0; slot < 4; slot++) {
+    const index = eligible[slot];
+    if (index == null) {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'member-row placeholder';
+      placeholder.textContent = t('waitingJoin');
+      playerList.appendChild(placeholder);
+    } else {
+      playerList.appendChild(renderMember(members[index], index, false));
+    }
   }
-  if (!eligible.length) $('playerList').textContent = t('emptyMembers');
-  if (eligible.length === members.length) $('spectatorList').textContent = t('emptyMembers');
+  const spectators = members.map((member, index) => ({ member, index })).filter(({ index }) => !eligible.includes(index));
+  spectatorSection.classList.toggle('empty', !spectators.length);
+  $('spectatorTitle').textContent = spectators.length ? t('spectators') : '';
+  if (spectators.length) {
+    for (const { member, index } of spectators) spectatorList.appendChild(renderMember(member, index, true));
+  } else {
+    const empty = document.createElement('span');
+    empty.className = 'no-spectators';
+    empty.textContent = t('noSpectators');
+    spectatorList.appendChild(empty);
+  }
   const count = eligible.length;
   $('btnAddBot').style.display = isHost && count < 4 ? '' : 'none';
   $('btnAddBot').onclick = () => send('addBot', {});
@@ -231,6 +240,7 @@ function renderLobby() {
   $('btnStart').textContent = count < 4 ? t('waitingN', { n: count }) : t('startRandomTeams');
   $('btnStart').onclick = () => send('start', {});
   $('startStatus').textContent = !isHost || count < 4 ? t('waitingN', { n: count }) : '';
+  $('startStatus').style.display = isHost ? 'none' : 'block';
   const renameInput = $('lobbyRenameInput');
   if (document.activeElement !== renameInput) renameInput.value = own ? own.name : '';
   renameInput.placeholder = t('renamePh');
@@ -242,12 +252,9 @@ function renderLobby() {
 }
 
 // ═══ 桌墊格子建立 ═══
-const NUM = ['①', '②', '③', '④'];
 function buildMatSlots() {
-  const recvTag = { zh: '受け', en: 'R', ja: '受け' }[L()];
-  const atkTag = { zh: '攻め', en: 'A', ja: '攻め' }[L()];
   for (const pos of ['top', 'bottom', 'left', 'right']) {
-    for (const [row, tag] of [['recv', recvTag], ['atk', atkTag]]) {
+    for (const row of ['recv', 'atk']) {
       const rowEl = $(`row-${pos}`) || $(`${row}-${pos}`);
       if (!rowEl) continue;
       rowEl.innerHTML = '';
@@ -255,7 +262,6 @@ function buildMatSlots() {
         const d = document.createElement('div');
         d.className = 'p-slot';
         d.dataset.pos = pos; d.dataset.row = row; d.dataset.i = i;
-        d.dataset.tag = `${tag}${NUM[i]}`;
         rowEl.appendChild(d);
       }
     }
@@ -683,21 +689,21 @@ function showMatchEnd(ev) {
 // ═══ 玩法說明 ═══
 const RULES = {
   zh: `
-    <h3>🎯 目標</h3>
+    <h3>目標</h3>
     <p>4 人 2v2（對面是隊友）。隊伍先累積 <b>150 分</b>獲勝。出完手牌 = <b>あがり</b>，得分＝最後打出那張的分數。</p>
-    <h3>🀄 牌的種類（共 32 張）</h3>`,
+    <h3>牌的種類（共 32 張）</h3>`,
   en: `
-    <h3>🎯 Goal</h3>
+    <h3>Goal</h3>
     <p>4 players, 2v2 (partner sits across). First team to <b>150 pts</b> wins. Emptying your hand = <b>agari</b>, scoring the points of your last played tile.</p>
-    <h3>🀄 Tiles (32 total)</h3>`,
+    <h3>Tiles (32 total)</h3>`,
   ja: `
-    <h3>🎯 目的</h3>
+    <h3>目的</h3>
     <p>4人・2v2（対面がパートナー）。先に<b>150点</b>で勝利。手札を出し切ると<b>あがり</b>＝最後の駒の点数。</p>
-    <h3>🀄 駒の種類（全32枚）</h3>`,
+    <h3>駒の種類（全32枚）</h3>`,
 };
 const RULES2 = {
   zh: `
-    <h3>🔄 回合流程</h3>
+    <h3>回合流程</h3>
     <ul>
       <li><b>親</b>出牌：先伏下一枚<b>伏せ駒</b>（蓋牌），再出一枚<b>攻め</b>。</li>
       <li>攻め依序問其他 3 人：能用<b>同種或王</b>接的人可以<b>受け</b>（王攻め無人可受），也可以<b>なし</b>（パス）。</li>
@@ -705,29 +711,29 @@ const RULES2 = {
       <li>三家都なし → 攻め方再伏下一枚，並出新的攻め駒。</li>
       <li>受け／攻め出的牌會累積排在自己面前的格子裡。</li>
     </ul>
-    <h3>👑 王（超夢・夢幻）規則</h3>
+    <h3>王（超夢・夢幻）規則</h3>
     <ul>
       <li>可以<b>受け一般攻め</b>，但只有 2 張、很珍貴 — <b>不能接 し、香或王攻め</b>。</li>
       <li>要<b>攻め出王</b>需滿足其中一項：場上有翻開的王 / 自己手上兩張王都在 / 它是最後一張あがり牌。</li>
       <li><b>王攻め無人能受け</b>；攻め方須再伏下一枚並繼續攻め。</li>
     </ul>
-    <h3>🀅 手役（發牌後自動判定）</h3>
+    <h3>手役（發牌後自動判定）</h3>
     <table class="yaku-table">
       <tr><th>手役</th><th>效果</th></tr>
-      <tr><td>5し</td><td>搭檔決定：繼續 or 全部重發</td></tr>
+      <tr><td>5し</td><td>由宣言者的隊友選擇：繼續這局，或全部重新發牌（不會自動重發）</td></tr>
       <tr><td>6し</td><td>剩下 2 張取較高分的分數（同種×2），宣言者下回合當親</td></tr>
       <tr><td>7し</td><td>最後 1 張分數 ×2</td></tr>
       <tr><td>8し</td><td>100 分</td></tr>
       <tr><td>10し</td><td>兩人合計 10 張し → 直接 150 分獲勝</td></tr>
     </table>
-    <h3>💯 計分</h3>
+    <h3>計分</h3>
     <ul>
       <li>あがり分數 = 最後打出的牌分數。</li>
       <li>第 7（伏せ）+ 第 8（攻め）張同種連打あがり → <b>×2</b>。</li>
       <li>贏的人（或手役宣言者）當下一回合的親。</li>
     </ul>`,
   en: `
-    <h3>🔄 Turn flow</h3>
+    <h3>Turn flow</h3>
     <ul>
       <li><b>Dealer</b> places one <b>facedown tile</b>, then one <b>attack</b>.</li>
       <li>The attack asks the other 3 players in order: anyone holding the <b>same kind or an Ou</b> may <b>receive</b>, except against an Ou attack; players may also <b>pass</b>.</li>
@@ -735,29 +741,29 @@ const RULES2 = {
       <li>If all 3 pass, the attacker places another facedown tile and attacks again.</li>
       <li>Played tiles accumulate in the slots in front of each player.</li>
     </ul>
-    <h3>👑 Ou (Mewtwo / Mew) rules</h3>
+    <h3>Ou (Mewtwo / Mew) rules</h3>
     <ul>
       <li>Can <b>receive ordinary attacks</b>, but there are only 2 — they <b>cannot receive Shi, Kyo, or an Ou attack</b>.</li>
       <li><b>Attacking with Ou</b> requires one of: an Ou is face-up on the field / you hold both Ou / it is your last (agari) tile.</li>
       <li>An <b>Ou attack cannot be received</b>; the attacker places a facedown tile and attacks again.</li>
     </ul>
-    <h3>🀅 Hand yaku (checked after dealing)</h3>
+    <h3>Hand yaku (checked after dealing)</h3>
     <table class="yaku-table">
       <tr><th>Yaku</th><th>Effect</th></tr>
-      <tr><td>5-shi</td><td>Partner decides: continue or full redeal</td></tr>
+      <tr><td>5-shi</td><td>The declarer's partner chooses: keep playing or redeal (never automatic)</td></tr>
       <tr><td>6-shi</td><td>Higher of the 2 remaining tiles' points (×2 if same kind); declarer deals next</td></tr>
       <tr><td>7-shi</td><td>Last tile's points ×2</td></tr>
       <tr><td>8-shi</td><td>100 pts</td></tr>
       <tr><td>10-shi</td><td>Both partners total 10 shi → instant 150-pt win</td></tr>
     </table>
-    <h3>💯 Scoring</h3>
+    <h3>Scoring</h3>
     <ul>
       <li>Agari score = points of the last played tile.</li>
       <li>7th (facedown) + 8th (attack) tiles of the same kind for agari → <b>×2</b>.</li>
       <li>The winner (or yaku declarer) deals next round.</li>
     </ul>`,
   ja: `
-    <h3>🔄 流れ</h3>
+    <h3>流れ</h3>
     <ul>
       <li><b>親</b>：<b>伏せ駒</b>を1枚伏せて置き、<b>攻め駒</b>を出す。</li>
       <li>攻めは他の3人に順番に聞く：<b>同種か王</b>で受けられる（ただし王の攻めは誰も受けられない）、または<b>なし</b>。</li>
@@ -765,22 +771,22 @@ const RULES2 = {
       <li>全員なし → 攻めた人が伏せ駒を1枚置いて、続けて攻める。</li>
       <li>出した駒は自分の前の枠に順番に並ぶ。</li>
     </ul>
-    <h3>👑 王（ミュウツー・ミュウ）ルール</h3>
+    <h3>王（ミュウツー・ミュウ）ルール</h3>
     <ul>
       <li>通常の攻めは<b>受けられる</b>が、<b>し・香・王の攻めは受けられない</b>（2枚しかない貴重な駒）。</li>
       <li><b>王で攻める</b>には：場に表の王がある／手札に王2枚／それがあがり駒、のどれかが必要。</li>
       <li><b>王の攻めは誰も受けられず</b>、攻めた人が伏せ駒を1枚置いて再び攻める。</li>
     </ul>
-    <h3>🀅 手役（配牌後に自動判定）</h3>
+    <h3>手役（配牌後に自動判定）</h3>
     <table class="yaku-table">
       <tr><th>手役</th><th>効果</th></tr>
-      <tr><td>5し</td><td>パートナーが続行 or 配り直しを決める</td></tr>
+      <tr><td>5し</td><td>宣言者のパートナーが続行か配り直しかを選ぶ（自動では配り直さない）</td></tr>
       <tr><td>6し</td><td>残り2枚の高い方の点数（同種なら×2）、宣言者が次の親</td></tr>
       <tr><td>7し</td><td>最後の1枚の点数×2</td></tr>
       <tr><td>8し</td><td>100点</td></tr>
       <tr><td>10し</td><td>二人で10枚のし → 即150点で勝利</td></tr>
     </table>
-    <h3>💯 得点</h3>
+    <h3>得点</h3>
     <ul>
       <li>あがり点 ＝ 最後に出した駒の点数。</li>
       <li>7枚目（伏せ）＋8枚目（攻め）が同種であがり → <b>×2</b>。</li>

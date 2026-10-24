@@ -1,12 +1,6 @@
 // i18n：繁中 / English / 日本語
 const DICT = {
   tagline:    { zh: '能登傳承桌遊 ごいた × 寶可夢 — 4 人連線 2v2 對戰', en: 'Noto heritage board game Goita × Pokémon — 4-player online 2v2', ja: '能登の伝承ボードゲーム ごいた × ポケモン — オンライン4人2v2対戦' },
-  feat1:      { zh: '線上對戰', en: 'Online play', ja: 'オンライン対戦' },
-  feat2:      { zh: 'CPU 補位', en: 'CPU fill-in', ja: 'CPU参加' },
-  feat3:      { zh: '聊天', en: 'Chat', ja: 'チャット' },
-  feat4:      { zh: '動畫音效', en: 'Animations & SFX', ja: 'アニメ＆効果音' },
-  feat5:      { zh: '規則說明', en: 'Rule guide', ja: 'ルール説明' },
-  feat6:      { zh: 'Discord', en: 'Discord', ja: 'Discord' },
   discordLoading: { zh: '連接 Discord 中…', en: 'Connecting to Discord…', ja: 'Discord に接続中…' },
   namePh:     { zh: '你的名字', en: 'Your name', ja: 'あなたの名前' },
   create:     { zh: '建立房間', en: 'Create room', ja: 'ルームを作成' },
@@ -62,6 +56,8 @@ const DICT = {
   renameFail:   { zh: '名稱需為 1–16 個字', en: 'Name must be 1–16 characters', ja: '名前は1〜16文字で入力してください' },
   renamed:      { zh: '已更新名字', en: 'Name updated', ja: '名前を変更しました' },
   playersN:     { zh: '上場玩家（{n}/4）', en: 'Players ({n}/4)', ja: '参加プレイヤー（{n}/4）' },
+  waitingJoin:  { zh: '等待加入…', en: 'Waiting to join…', ja: '参加待ち…' },
+  noSpectators: { zh: '沒有觀戰者', en: 'No spectators', ja: '観戦者はいません' },
   spectators:   { zh: '觀戰', en: 'Spectators', ja: '観戦者' },
   watch:        { zh: '觀戰', en: 'Spectate', ja: '観戦する' },
   joinPlay:     { zh: '上場', en: 'Join players', ja: '参加する' },
