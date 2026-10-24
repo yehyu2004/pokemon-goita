@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
@@ -17,7 +18,14 @@ const LOBBY_GRACE_MS = Number.isFinite(configuredLobbyGraceMs) && process.env.LO
 
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..', 'public')));
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const BUILD_ID = (process.env.RENDER_GIT_COMMIT || String(Date.now())).slice(0, 12);
+const INDEX_HTML = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
+  .replace('href="css/style.css"', `href="css/style.css?v=${BUILD_ID}"`)
+  .replace('src="js/main.js"', `src="js/main.js?v=${BUILD_ID}"`);
+const noCache = (res) => res.setHeader('Cache-Control', 'no-cache');
+app.get(['/', '/index.html'], (_req, res) => { noCache(res); res.type('html').send(INDEX_HTML); });
+app.use(express.static(PUBLIC_DIR, { setHeaders: noCache }));
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 app.get('/api/discord-config', (_req, res) => res.json({ clientId: DISCORD_CLIENT_ID || null }));
