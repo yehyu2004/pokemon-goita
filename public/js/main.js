@@ -11,6 +11,8 @@ let matchEndTimer = null;
 const S = {
   session: JSON.parse(localStorage.getItem('pgoita') || 'null'),
   attached: false,
+  actionPending: false,
+  overlayActionPending: false,
   you: null,
   me: null,
   spectator: false,
@@ -55,6 +57,8 @@ function hideOverlay() { $('overlay').classList.add('hidden'); }
 // ═══ Socket ═══
 socket.on('events', (evs) => S.pendingEvents.push(...evs));
 socket.on('state', (st) => {
+  S.actionPending = false;
+  S.overlayActionPending = false;
   const previousSeat = mySeat();
   const previousPartner = S.room && S.room.seats[(previousSeat + 2) % 4];
   const startingFromLobby = !!S.room && !S.view && !!st.view;
@@ -130,7 +134,7 @@ function updateAttachedUi() {
   if ($('actionbar')) renderActionBar();
   for (const id of ['dcCont', 'dcRedeal', 'btnNext', 'btnRematch', 'btnShuffle', 'btnToLobby']) {
     const button = $(id);
-    if (button) button.disabled = !S.attached;
+    if (button) button.disabled = !S.attached || S.overlayActionPending;
   }
   const card = $('overlayCard');
   if (!card) return;
@@ -193,6 +197,10 @@ function rejoin(cb = () => {}) {
 function sendGameAction(ev, payload, cb = () => {}) {
   let retried = false;
   const emit = () => send(ev, payload, (result) => {
+    if (result && !result.ok && result.error === 'STALE') {
+      cb({ ...result, stale: true });
+      return;
+    }
     if (result && !result.ok && membershipErrors.has(result.error)) {
       if (!retried) {
         retried = true;
@@ -212,10 +220,34 @@ function sendGameAction(ev, payload, cb = () => {}) {
       return;
     }
     if (result && result.ok) S.attached = true;
-    updateAttachedUi();
+    else updateAttachedUi();
     cb(result || { ok: false });
   });
   emit();
+}
+
+function setOverlayButtonsDisabled(disabled) {
+  $('overlayCard').querySelectorAll('button').forEach((button) => {
+    button.disabled = disabled || !S.attached || S.overlayActionPending;
+  });
+}
+
+function sendOverlayAction(ev, payload, hideOnSuccess = false) {
+  S.overlayActionPending = true;
+  setOverlayButtonsDisabled(true);
+  sendGameAction(ev, payload, (result) => {
+    if (result.stale) {
+      hideOverlay();
+      return;
+    }
+    if (result.ok) {
+      if (hideOnSuccess) hideOverlay();
+      return;
+    }
+    S.overlayActionPending = false;
+    setOverlayButtonsDisabled(false);
+    toast(result.error || t('invalid'));
+  });
 }
 
 function renameFrom(inputId) {
@@ -560,12 +592,15 @@ function renderActionBar() {
     const ok = document.createElement('button');
     ok.className = 'btn btn-primary';
     ok.textContent = t('play');
-    ok.disabled = !S.attached || !(S.sel.up != null && S.sel.down != null);
+    ok.disabled = !S.attached || S.actionPending || !(S.sel.up != null && S.sel.down != null);
     if (S.sel.down == null) ok.textContent = t('needDown');
     else if (S.sel.up == null) ok.textContent = t('needUp');
     ok.onclick = () => {
+      S.actionPending = true;
+      btns.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       sendGameAction('act', { action: { type: 'open', downId: S.sel.down, upId: S.sel.up } }, (r) => {
         if (!r.ok) {
+          S.actionPending = false;
           toast(r.error || t('invalid'));
           sfx.error();
           renderHand();
@@ -583,20 +618,31 @@ function renderActionBar() {
     info.appendChild(mkSlot(t('up'), 'up'));
     const pass = document.createElement('button');
     pass.className = 'btn btn-ghost'; pass.textContent = t('passBtn');
-    pass.disabled = !S.attached;
+    pass.disabled = !S.attached || S.actionPending;
     pass.onclick = () => {
+      S.actionPending = true;
+      btns.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       sendGameAction('act', { action: { type: 'pass' } }, (r) => {
-        if (!r.ok) return toast(r.error || t('invalid'));
+        if (!r.ok) {
+          S.actionPending = false;
+          toast(r.error || t('invalid'));
+          renderHand();
+          renderActionBar();
+          return;
+        }
         S.sel = { down: null, up: null, receive: null };
       });
     };
     const ok = document.createElement('button');
     ok.className = 'btn btn-primary'; ok.textContent = t('play');
     const atkIds = S.sel.receive != null ? (legal.attacksByReceive[S.sel.receive] || []) : [];
-    ok.disabled = !S.attached || S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
+    ok.disabled = !S.attached || S.actionPending || S.sel.receive == null || (atkIds.length > 0 && S.sel.up == null);
     ok.onclick = () => {
+      S.actionPending = true;
+      btns.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       sendGameAction('act', { action: { type: 'respond', receiveId: S.sel.receive, upId: atkIds.length ? S.sel.up : null } }, (r) => {
         if (!r.ok) {
+          S.actionPending = false;
           toast(r.error || t('invalid'));
           sfx.error();
           renderHand();
@@ -760,14 +806,8 @@ function maybeDeclareChoice(view) {
         <button class="btn btn-primary" id="dcCont">${t('contBtn')}</button>
         <button class="btn btn-ghost" id="dcRedeal">${t('redealBtn')}</button>
       </div>`);
-    $('dcCont').onclick = () => sendGameAction('act', { action: { type: 'declareChoice', choice: 'continue' } }, (r) => {
-      if (r.ok) hideOverlay();
-      else toast(r.error || t('invalid'));
-    });
-    $('dcRedeal').onclick = () => sendGameAction('act', { action: { type: 'declareChoice', choice: 'redeal' } }, (r) => {
-      if (r.ok) hideOverlay();
-      else toast(r.error || t('invalid'));
-    });
+    $('dcCont').onclick = () => sendOverlayAction('act', { action: { type: 'declareChoice', choice: 'continue' } }, true);
+    $('dcRedeal').onclick = () => sendOverlayAction('act', { action: { type: 'declareChoice', choice: 'redeal' } }, true);
     updateAttachedUi();
   } else if (!S.spectator) {
     toast(t('waitPartner'));
@@ -796,9 +836,7 @@ function showHandRoundEnd(ev) {
     <h2>${t('roundEndHand')}</h2>
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
-  if (!S.spectator) $('btnNext').onclick = () => sendGameAction('nextRound', {}, (r) => {
-    if (!r.ok) toast(r.error || t('invalid'));
-  });
+  if (!S.spectator) $('btnNext').onclick = () => sendOverlayAction('nextRound', {});
   updateAttachedUi();
 }
 
@@ -821,9 +859,7 @@ function showRoundResult(ev) {
     <div class="big-points">+${ev.points}</div>
     <p class="sub">${scoreLine}</p>
     ${nextRound}`);
-  if (!S.spectator) $('btnNext').onclick = () => sendGameAction('nextRound', {}, (r) => {
-    if (!r.ok) toast(r.error || t('invalid'));
-  });
+  if (!S.spectator) $('btnNext').onclick = () => sendOverlayAction('nextRound', {});
   updateAttachedUi();
 }
 
@@ -843,17 +879,9 @@ function showMatchEnd(ev) {
       <button class="btn btn-ghost" id="btnToLobby">${t('returnLobby')}</button>
     </div>` : ''}`);
   if (isHost) {
-    $('btnRematch').onclick = () => sendGameAction('rematch', { mode: 'same' }, (r) => {
-      if (r.ok) hideOverlay();
-      else toast(r.error || t('invalid'));
-    });
-    $('btnShuffle').onclick = () => sendGameAction('rematch', { mode: 'shuffle' }, (r) => {
-      if (r.ok) hideOverlay();
-      else toast(r.error || t('invalid'));
-    });
-    $('btnToLobby').onclick = () => sendGameAction('toLobby', {}, (r) => {
-      if (!r.ok) toast(r.error || t('invalid'));
-    });
+    $('btnRematch').onclick = () => sendOverlayAction('rematch', { mode: 'same' }, true);
+    $('btnShuffle').onclick = () => sendOverlayAction('rematch', { mode: 'shuffle' }, true);
+    $('btnToLobby').onclick = () => sendOverlayAction('toLobby', {}, true);
   }
   updateAttachedUi();
 }

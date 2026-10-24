@@ -18,6 +18,7 @@ function createPlayer(name) {
     actionPending: false,
     lastActionKey: null,
     lastRoundHandled: null,
+    nextRoundRaceCount: 0,
     error: null,
   };
   clients.push(player);
@@ -62,10 +63,13 @@ function advance(player) {
   if (!view || !player.room) return;
   if (view.phase === 'roundEnd' && player.name === 'Alice' && player.lastRoundHandled !== view.round) {
     player.lastRoundHandled = view.round;
-    player.send('nextRound').then((result) => {
-      if (!result.ok && player.view && player.view.phase === 'roundEnd') {
-        player.error = 'nextRound rejected';
-      }
+    const otherHuman = clients.find((client) => client.name === 'Bob');
+    player.send('nextRound').then((accepted) => {
+      return otherHuman.send('nextRound').then((stale) => ({ accepted, stale }));
+    }).then(({ accepted, stale }) => {
+      if (!accepted.ok || stale.ok || stale.error !== 'STALE') {
+        player.error = `nextRound race did not produce success then STALE: ${JSON.stringify({ accepted, stale })}`;
+      } else player.nextRoundRaceCount++;
     });
     return;
   }
@@ -159,7 +163,13 @@ async function run() {
 
   const aliceState = alice.states;
   const bobState = bob.states;
-  assert.equal((await alice.send('rematch', { mode: 'shuffle' })).ok, true, 'host starts shuffled rematch');
+  const rematchRace = await Promise.all([
+    alice.send('rematch', { mode: 'shuffle' }),
+    alice.send('rematch', { mode: 'shuffle' }),
+  ]);
+  assert.equal(rematchRace.filter((result) => result.ok).length, 1, 'one rematch starts');
+  assert.equal(rematchRace.filter((result) => result.error === 'STALE').length, 1, 'duplicate rematch is STALE');
+  assert.deepEqual(await alice.send('toLobby'), { ok: false, error: 'STALE' }, 'toLobby after rematch is stale');
   await waitFor(
     () => alice.states > aliceState && bob.states > bobState &&
       alice.view && alice.view.phase !== 'matchEnd' && bob.view && bob.view.phase !== 'matchEnd',
@@ -205,7 +215,8 @@ async function run() {
   assertPlayerSeat(bob);
   const restartActions = alice.actions + bob.actions;
   await waitFor(() => alice.actions + bob.actions > restartActions, 'restarted game to accept an action');
-  console.log('REMATCH PASS: host checks, shuffle pairing, seat identity, lobby return, restart');
+  assert(alice.nextRoundRaceCount > 0, 'round-end double nextRound race was exercised');
+  console.log(`REMATCH PASS: host checks, ${alice.nextRoundRaceCount} stale nextRound races, stale rematch/toLobby, shuffle pairing, lobby return, restart`);
 }
 
 run().catch((error) => {

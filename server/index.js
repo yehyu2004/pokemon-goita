@@ -87,6 +87,16 @@ function startedSeatForSocket(socket, requireSeat = true) {
   return { room, seat, member, error: null };
 }
 
+function rejectStaleAction(socket, cb, event) {
+  console.warn('in-game action rejected', {
+    code: socket.data.roomCode || null,
+    reason: 'STALE',
+    event,
+    phase: (rooms.get(socket.data.roomCode) || {}).game?.phase || null,
+  });
+  return cb && cb({ ok: false, error: 'STALE' });
+}
+
 function refreshHostSeat(room) {
   room.host = room.started && room.hostMember ? room.seats.indexOf(room.hostMember) : -1;
 }
@@ -445,7 +455,8 @@ io.on('connection', (socket) => {
   socket.on('nextRound', (_q, cb) => {
     const { room, error } = startedSeatForSocket(socket);
     if (error) return cb && cb({ ok: false, error });
-    if (!room.game || room.game.phase !== 'roundEnd') return cb && cb({ ok: false });
+    if (!room.game) return cb && cb({ ok: false });
+    if (room.game.phase !== 'roundEnd') return rejectStaleAction(socket, cb, 'nextRound');
     const res = room.game.startNextRound();
     if (!res.ok) return cb && cb({ ok: false });
     if (cb) cb({ ok: true });
@@ -456,10 +467,10 @@ io.on('connection', (socket) => {
   socket.on('rematch', ({ mode = 'same' } = {}, cb) => {
     const { room, error } = startedSeatForSocket(socket, false);
     if (error) return cb && cb({ ok: false, error });
-    if (!isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd' ||
-      !['same', 'shuffle'].includes(mode)) {
+    if (!isHostSocket(room, socket) || !room.game || !['same', 'shuffle'].includes(mode)) {
       return cb && cb({ ok: false });
     }
+    if (room.game.phase !== 'matchEnd') return rejectStaleAction(socket, cb, 'rematch');
     if (room.botTimer) clearTimeout(room.botTimer);
     room.botTimer = null;
     if (mode === 'shuffle') {
@@ -482,9 +493,10 @@ io.on('connection', (socket) => {
   socket.on('toLobby', (_q, cb) => {
     const { room, error } = startedSeatForSocket(socket, false);
     if (error) return cb && cb({ ok: false, error });
-    if (!isHostSocket(room, socket) || !room.game || room.game.phase !== 'matchEnd') {
+    if (!isHostSocket(room, socket) || !room.game) {
       return cb && cb({ ok: false });
     }
+    if (room.game.phase !== 'matchEnd') return rejectStaleAction(socket, cb, 'toLobby');
     if (room.botTimer) clearTimeout(room.botTimer);
     room.botTimer = null;
     room.game = null;
