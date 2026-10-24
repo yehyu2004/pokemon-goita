@@ -116,6 +116,8 @@ const DICT = {
   tenShiSub:    { zh: '兩人都是 5し — 隊伍獲得 150 分！', en: 'Both partners have 5-shi — team gets 150!', ja: '二人とも5し — チームに150点！' },
   roundEndHand: { zh: '本回合結束（手役）', en: 'Round over (hand yaku)', ja: 'ラウンド終了（手役）' },
   scoreLine:    { zh: '比數 {a} : {b}（我方 : 敵方）', en: 'Score {a} : {b} (us : them)', ja: 'スコア {a} : {b}（味方 : 相手）' },
+  scoreLineNeutral: { zh: '比數 {a} : {b}（隊伍 A : 隊伍 B）', en: 'Score {a} : {b} (Team A : Team B)', ja: 'スコア {a} : {b}（チーム A : チーム B）' },
+  waitingNextRound: { zh: '等待玩家進入下一回合…', en: 'Waiting for players to proceed to the next round…', ja: 'プレイヤーが次のラウンドへ進むのを待っています…' },
   nextRound:    { zh: '下一回合', en: 'Next round', ja: '次のラウンド' },
   agariTitle:   { zh: 'あがり！', en: 'Agari!', ja: 'あがり！' },
   agariSub:     { zh: '{name} 出完手牌', en: '{name} emptied their hand', ja: '{name} があがり' },

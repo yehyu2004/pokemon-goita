@@ -596,7 +596,7 @@ function runAnims(jobs) {
 }
 
 function maybeDeclareChoice(view) {
-  if (view && view.awaiter && view.awaiter.mode === 'declareChoice' && view.awaiter.seat === mySeat()) {
+  if (!S.spectator && view && view.awaiter && view.awaiter.mode === 'declareChoice' && view.awaiter.seat === mySeat()) {
     showOverlay(`
       <h2>${t('fiveShiTitle')}</h2>
       <p class="sub">${t('fiveShiSub')}</p>
@@ -606,7 +606,7 @@ function maybeDeclareChoice(view) {
       </div>`);
     $('dcCont').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'continue' } }, () => hideOverlay());
     $('dcRedeal').onclick = () => send('act', { action: { type: 'declareChoice', choice: 'redeal' } }, () => hideOverlay());
-  } else {
+  } else if (!S.spectator) {
     toast(t('waitPartner'));
   }
 }
@@ -623,17 +623,29 @@ function showHandDeclare(ev) {
 }
 
 function showHandRoundEnd(ev) {
+  const scoreLine = S.spectator
+    ? t('scoreLineNeutral', { a: ev.scores[0], b: ev.scores[1] })
+    : t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] });
+  const nextRound = S.spectator
+    ? `<p class="sub">${t('waitingNextRound')}</p>`
+    : `<div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`;
   showOverlay(`
     <h2>${t('roundEndHand')}</h2>
-    <p class="sub">${t('scoreLine', { a: ev.scores[myTeam()], b: ev.scores[1 - myTeam()] })}</p>
-    <div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`);
-  $('btnNext').onclick = () => send('nextRound', {});
+    <p class="sub">${scoreLine}</p>
+    ${nextRound}`);
+  if (!S.spectator) $('btnNext').onclick = () => send('nextRound', {});
 }
 
 function showRoundResult(ev) {
   const tileHtml = ev.tile ? tileEl(ev.tile).outerHTML : '';
   const base = ev.doubled ? ev.points / 2 : ev.points;
   const team = S.spectator ? 0 : myTeam();
+  const scoreLine = S.spectator
+    ? t('scoreLineNeutral', { a: ev.scores[0], b: ev.scores[1] })
+    : t('scoreLine', { a: ev.scores[team], b: ev.scores[1 - team] });
+  const nextRound = S.spectator
+    ? `<p class="sub">${t('waitingNextRound')}</p>`
+    : `<div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`;
   showOverlay(`
     <h2>${t('agariTitle')}</h2>
     <p class="sub">${t('agariSub', { name: seatName(ev.seat) })}${ev.doubled ? t('dblSub') : ''}</p>
@@ -641,9 +653,9 @@ function showRoundResult(ev) {
     ${ev.doubled ? '<div class="dbl-badge">× 2</div>' : ''}
     <div class="formula">${t('formula', { base, dbl: ev.doubled ? ' ×2' : '', pts: ev.points })}</div>
     <div class="big-points">+${ev.points}</div>
-    <p class="sub">${t('scoreLine', { a: ev.scores[team], b: ev.scores[1 - team] })}</p>
-    <div class="btn-row"><button class="btn btn-primary" id="btnNext">${t('nextRound')}</button></div>`);
-  $('btnNext').onclick = () => send('nextRound', {});
+    <p class="sub">${scoreLine}</p>
+    ${nextRound}`);
+  if (!S.spectator) $('btnNext').onclick = () => send('nextRound', {});
 }
 
 function showMatchEnd(ev) {
