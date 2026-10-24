@@ -10,7 +10,9 @@
     "test:lobby": "node test/lobby.js",
     "test:spectator": "node test/spectator.js",
     "test:reconnect": "node test/reconnect_act.js",
-    "test:bot": "node test/bot_strength.js"
+    "test:bot": "node test/bot_strength.js",
+    "test:fiveshi": "node test/bot_fiveshi.js",
+    "test:fiveshi:strength": "node test/bot_fiveshi_strength.js"
   },
   "engines": {
     "node": ">=18"
