@@ -504,7 +504,8 @@ function renderGame() {
       const f = plays[i];
       if (!f) continue;
       if (f.down) {
-        const el = ptileEl(f.down.hidden ? null : f.down, { back: f.down.hidden });
+        const ownDown = !f.down.hidden && f.downFace === 'down';
+        const el = ptileEl(f.down.hidden ? null : f.down, { back: f.down.hidden, cls: ownDown ? 'own-down' : '' });
         recvSlot.appendChild(el); recvSlot.classList.add('filled');
       }
       if (f.up) {

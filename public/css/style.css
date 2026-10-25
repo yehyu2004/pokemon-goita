@@ -324,6 +324,10 @@ button, input { font: inherit; }
     linear-gradient(180deg, #d9453a 0 43%, #34404a 43% 57%, #fffaf0 57%);
 }
 .ptile { --tile-w: 46px; --tile-h: 58px; }
+.ptile.own-down { background: #8eabc7; }
+.ptile.own-down::before { position: absolute; inset: 4px; content: ""; border: 1px dashed #34404a; border-radius: 5px; background: rgba(255, 250, 240, .78); }
+.ptile.own-down .mon { position: relative; width: 62%; height: 56%; }
+.ptile.own-down .glyph, .ptile.own-down .pts { z-index: 1; }
 
 #hand { position: absolute; z-index: 20; left: 50%; bottom: 8px; display: flex; align-items: flex-end; justify-content: center; width: min(900px, calc(100vw - 24px)); height: 88px; transform: translateX(-50%); }
 #hand .tile { flex: 0 1 auto; margin: 0 -4px; cursor: pointer; transition: transform .16s, box-shadow .16s; }
