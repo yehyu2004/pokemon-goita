@@ -559,3 +559,34 @@ button, input { font: inherit; }
     transform: translate(-50%, -50%);
   }
 }
+
+@media (max-width: 520px) and (orientation: portrait) {
+  #table {
+    --tw: min(100vw, calc(100dvh - 400px));
+    --slot-w: clamp(16px, calc(var(--tw) * .1 - 6.5px), 42px);
+    width: var(--tw);
+  }
+  #hand { margin-top: 4px; }
+}
+
+@media (max-width: 520px) and (max-height: 760px) and (orientation: portrait) {
+  :root { --hand-tile-w: clamp(44px, 12.5vw, 52px); }
+  #screen-game #scorebar { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 6px; padding: 4px 10px; }
+  #scorebar .score-mid { order: 0; flex-direction: column; gap: 0; padding: 0; border: 0; }
+  #scorebar .score-team { flex: 1 1 0; }
+  #scorebar .score-who { display: none; }
+  #scorebar .score-track { flex: 1 0 100%; height: 5px; margin: 2px 5px 0; }
+  #scorebar .score-track .track-end { display: none; }
+  #table { --tw: min(100vw, calc(100dvh - 322px)); }
+}
+
+@media (max-width: 900px) and (max-height: 500px) {
+  #scorebar { width: 180px; }
+  #actionbar { width: 186px; }
+  #table {
+    --tw: min(calc(100dvh - 84px), calc(100vw - 396px));
+    --slot-w: clamp(14px, calc(var(--tw) * .1 - 8px), 26px);
+    top: calc(50% - 36px);
+    width: var(--tw);
+  }
+}
