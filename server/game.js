@@ -123,7 +123,7 @@ class GoitaGame {
   }
 
   // ── 發牌 + 手役 ─────────────────────────────────────────────────────────
-  deal() {
+  deal({ redeal = false } = {}) {
     this.lastRoundEvents = null;
     this.phase = 'declare';
     this.field = [null, null, null, null];
@@ -136,7 +136,7 @@ class GoitaGame {
     this.awaiter = null;
     this.pendingChoices = [];
     this.declarations = [];
-    this.round++;
+    if (!redeal) this.round++;
 
     const deck = shuffle(buildDeck(), this.rng);
     this.hands = [[], [], [], []];
@@ -257,7 +257,7 @@ class GoitaGame {
     const events = [{ type: 'declareChoice', seat, choice }];
     if (choice === 'redeal') {
       events.push({ type: 'redeal' });
-      events.push(...this.deal());
+      events.push(...this.deal({ redeal: true }));
       return ok(events);
     }
     if (this.pendingChoices.length) {

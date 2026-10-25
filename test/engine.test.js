@@ -52,8 +52,10 @@ function runRandomGame(maxActs = 5000) {
   assert(tileCount(g) === 32, `tiles conserved after deal, got ${tileCount(g)}`);
   while (g.phase !== 'matchEnd') {
     if (g.phase === 'roundEnd') {
+      const roundBefore = g.round;
       const r = g.startNextRound();
       assert(r.ok, 'startNextRound failed');
+      assert(g.round === roundBefore + 1, 'next round increments round number');
       assert(tileCount(g) === 32, 'tiles conserved after redeal');
       continue;
     }
@@ -61,7 +63,11 @@ function runRandomGame(maxActs = 5000) {
     assert(a, 'awaiter missing while phase=' + g.phase);
     const action = randomLegalAction(g, a.seat);
     if (!action) { console.error('no action for', g.awaiter, g.viewFor(a.seat).legal); break; }
+    const roundBefore = g.round;
     const res = g.act(a.seat, action);
+    if (res.ok && action.type === 'declareChoice' && action.choice === 'redeal') {
+      assert(g.round === roundBefore, `redeal keeps round number, ${roundBefore} -> ${g.round}`);
+    }
     if (!res.ok) {
       failures++;
       console.error('ILLEGAL action rejected:', action, '->', res.error,
