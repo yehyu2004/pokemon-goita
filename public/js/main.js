@@ -267,19 +267,21 @@ function setOverlayButtonsDisabled(disabled) {
 }
 
 function sendOverlayAction(ev, payload, hideOnSuccess = false) {
+  const sentOverlayVersion = overlayVersion;
   S.overlayActionPending = true;
   setOverlayButtonsDisabled(true);
   sendGameAction(ev, payload, (result) => {
     if (result.stale) {
-      hideOverlay();
+      if (overlayVersion === sentOverlayVersion) hideOverlay();
       return;
     }
     if (result.ok) {
-      if (hideOnSuccess) hideOverlay();
+      if (hideOnSuccess && overlayVersion === sentOverlayVersion) hideOverlay();
       return;
     }
     S.overlayActionPending = false;
-    setOverlayButtonsDisabled(false);
+    if (overlayVersion === sentOverlayVersion) setOverlayButtonsDisabled(false);
+    else updateAttachedUi();
     toast(result.error || t('invalid'));
   });
 }
