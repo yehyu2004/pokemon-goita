@@ -7,7 +7,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { GoitaGame } = require('./game');
 const { botAction } = require('./bot');
-const { rlAction } = require('./rl_bot');
+const { rlAction, dqnAction } = require('./rl_bot');
 
 const PORT = process.env.PORT || 3000;
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
@@ -297,7 +297,9 @@ function scheduleBot(room) {
   if (room.botTimer) clearTimeout(room.botTimer);
   const delay = 700 + Math.random() * 900;
   const started = Date.now();
-  const action = room.cpuType === 'rl' ? rlAction(room.game, a.seat) : botAction(room.game, a.seat);
+  const action = room.cpuType === 'rl' ? rlAction(room.game, a.seat)
+    : room.cpuType === 'dqn' ? dqnAction(room.game, a.seat)
+      : botAction(room.game, a.seat);
   if (!action) return;
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
@@ -394,7 +396,7 @@ io.on('connection', (socket) => {
     const room = rooms.get(socket.data.roomCode);
     const cpuType = payload && payload.cpuType;
     if (!room || room.started || !isHostSocket(room, socket)
-      || !['search', 'rl'].includes(cpuType)) {
+      || !['search', 'rl', 'dqn'].includes(cpuType)) {
       return cb && cb({ ok: false });
     }
     room.cpuType = cpuType;

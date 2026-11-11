@@ -112,21 +112,23 @@ async function run() {
   assert.equal((await host.send('setCpuType', { cpuType: 'other' })).ok, false, 'server rejects unsupported CPU types');
   assert.equal((await host.send('setCpuType', { cpuType: 'rl' })).ok, true, 'host selects RL CPU');
   await until(() => host.room.cpuType === 'rl' && spectator.room.cpuType === 'rl', 'CPU type reaches all views');
+  assert.equal((await host.send('setCpuType', { cpuType: 'dqn' })).ok, true, 'host selects DQN CPU');
+  await until(() => host.room.cpuType === 'dqn' && spectator.room.cpuType === 'dqn', 'DQN type reaches all views');
   const denied = await spectator.send('setCpuType', { cpuType: 'search' });
   assert.equal(denied.ok, false, 'non-host cannot change CPU type');
-  await until(() => host.room.cpuType === 'rl' && spectator.room.cpuType === 'rl', 'rejected setting stays unchanged');
+  await until(() => host.room.cpuType === 'dqn' && spectator.room.cpuType === 'dqn', 'rejected setting stays unchanged');
 
   for (let i = 0; i < 3; i++) {
     assert.equal((await host.send('addBot')).ok, true, `host adds CPU ${i + 1}`);
   }
   await until(() => host.room.members.filter((member) => member.eligible).length === 4, 'one human and three CPUs');
-  assert.equal((await host.send('start')).ok, true, 'host starts RL CPU game');
+  assert.equal((await host.send('start')).ok, true, 'host starts DQN CPU game');
   await until(() => host.room.started, 'server marks game started');
   assert.equal((await host.send('setCpuType', { cpuType: 'search' })).ok, false, 'CPU type cannot change during a game');
-  await until(() => host.view && ['roundEnd', 'matchEnd'].includes(host.view.phase), 'RL CPUs finish a round');
-  assert.equal(host.room.cpuType, 'rl');
+  await until(() => host.view && ['roundEnd', 'matchEnd'].includes(host.view.phase), 'DQN CPUs finish a round');
+  assert.equal(host.room.cpuType, 'dqn');
   assert(host.eventCount > 0, 'game broadcasts progress events');
-  console.log(`RL SOCKET PASS: non-host setting rejected; one human + three RL CPUs finished round ${host.view.round}; human actions=${host.actions}`);
+  console.log(`DQN SOCKET PASS: invalid/non-host settings rejected; one human + three DQN CPUs finished round ${host.view.round}; human actions=${host.actions}`);
 }
 
 run().catch((error) => { console.error('RL SOCKET FAIL:', error); process.exitCode = 1; })
