@@ -1,0 +1,18 @@
+[linucb] step 0 vsContinue 0.000 ± 0.000 redeal 0.0%
+[linucb] step 2500 vsContinue 14.864 ± 0.702 redeal 86.7%
+[linucb] step 5000 vsContinue 14.839 ± 0.701 redeal 86.4%
+[linucb] step 7500 vsContinue 15.015 ± 0.703 redeal 87.4%
+[linucb] step 10000 vsContinue 14.900 ± 0.698 redeal 85.8%
+[linucb] step 12500 vsContinue 14.941 ± 0.699 redeal 86.3%
+[linucb] step 15000 vsContinue 15.017 ± 0.699 redeal 86.3%
+[linucb] step 17500 vsContinue 14.995 ± 0.697 redeal 85.9%
+[linucb] step 20000 vsContinue 15.025 ± 0.698 redeal 86.1%
+[linucb] step 22500 vsContinue 15.090 ± 0.700 redeal 86.7%
+[linucb] step 25000 vsContinue 15.100 ± 0.699 redeal 86.6%
+[linucb] step 27500 vsContinue 15.089 ± 0.696 redeal 85.9%
+[linucb] step 30000 vsContinue 15.071 ± 0.695 redeal 85.7%
+[linucb] step 32500 vsContinue 15.048 ± 0.696 redeal 85.8%
+[linucb] step 35000 vsContinue 15.044 ± 0.697 redeal 86.1%
+[linucb] step 37500 vsContinue 15.061 ± 0.697 redeal 86.1%
+[linucb] step 40000 vsContinue 15.062 ± 0.697 redeal 86.1%
+saved ml/runs/fiveshi_linucb_s3.json; redeal pulls 33757/40000

@@ -1,0 +1,18 @@
+[egreedy] step 0 vsContinue 0.000 ± 0.000 redeal 0.0%
+[egreedy] step 2500 vsContinue 14.695 ± 0.662 redeal 76.9%
+[egreedy] step 5000 vsContinue 14.844 ± 0.668 redeal 78.7%
+[egreedy] step 7500 vsContinue 14.751 ± 0.674 redeal 80.0%
+[egreedy] step 10000 vsContinue 14.778 ± 0.677 redeal 80.7%
+[egreedy] step 12500 vsContinue 14.826 ± 0.678 redeal 81.1%
+[egreedy] step 15000 vsContinue 14.806 ± 0.678 redeal 80.8%
+[egreedy] step 17500 vsContinue 14.753 ± 0.675 redeal 80.2%
+[egreedy] step 20000 vsContinue 14.750 ± 0.678 redeal 80.8%
+[egreedy] step 22500 vsContinue 14.762 ± 0.678 redeal 80.8%
+[egreedy] step 25000 vsContinue 14.862 ± 0.678 redeal 81.2%
+[egreedy] step 27500 vsContinue 14.881 ± 0.678 redeal 81.2%
+[egreedy] step 30000 vsContinue 14.821 ± 0.679 redeal 81.2%
+[egreedy] step 32500 vsContinue 14.864 ± 0.679 redeal 81.3%
+[egreedy] step 35000 vsContinue 14.723 ± 0.676 redeal 80.3%
+[egreedy] step 37500 vsContinue 14.754 ± 0.676 redeal 80.2%
+[egreedy] step 40000 vsContinue 14.717 ± 0.677 redeal 80.5%
+saved ml/runs/fiveshi_egreedy_s2.json; redeal pulls 30833/40000

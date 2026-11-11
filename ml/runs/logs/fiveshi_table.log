@@ -1,0 +1,5 @@
+always continue    value -13.01  vsContinue 0.00 ± 0.00  redeal 0.0%
+always redeal      value 0.03  vsContinue 13.04 ± 0.78  redeal 100.0%
+legacy rule        value -11.65  vsContinue 1.35 ± 0.24  redeal 7.1%
+production search  value 0.24  vsContinue 13.24 ± 0.61  redeal 64.7%
+saved ml/runs/fiveshi_table.json (10000 situations, 152.406s)
