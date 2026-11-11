@@ -426,6 +426,16 @@ function renderLobby() {
   $('btnStart').onclick = () => send('start', {});
   $('startStatus').textContent = !isHost || count < 4 ? t('waitingN', { n: count }) : '';
   $('startStatus').style.display = isHost ? 'none' : 'block';
+  const cpuTypeSelect = $('cpuTypeSelect');
+  cpuTypeSelect.value = S.room.cpuType || 'search';
+  cpuTypeSelect.disabled = !isHost;
+  cpuTypeSelect.onchange = () => {
+    send('setCpuType', { cpuType: cpuTypeSelect.value }, (result) => {
+      if (result && result.ok) return;
+      cpuTypeSelect.value = S.room.cpuType || 'search';
+      toast(t('cpuTypeFail'));
+    });
+  };
   const renameInput = $('lobbyRenameInput');
   if (document.activeElement !== renameInput) renameInput.value = own ? own.name : '';
   renameInput.placeholder = t('renamePh');
@@ -1012,6 +1022,7 @@ const RULES2 = {
       <li>あがり分數 = 最後打出的牌分數。</li>
       <li>第 7（伏せ）+ 第 8（攻め）張同種連打あがり → <b>×2</b>。</li>
       <li>贏的人（或手役宣言者）當下一回合的親。</li>
+      <li>房主可在大廳選擇蒙地卡羅搜尋或強化學習（RL）CPU。</li>
     </ul>`,
   en: `
     <h3>Turn flow</h3>
@@ -1042,6 +1053,7 @@ const RULES2 = {
       <li>Agari score = points of the last played tile.</li>
       <li>7th (facedown) + 8th (attack) tiles of the same kind for agari → <b>×2</b>.</li>
       <li>The winner (or yaku declarer) deals next round.</li>
+      <li>The host can choose Monte Carlo search or reinforcement learning (RL) CPUs in the lobby.</li>
     </ul>`,
   ja: `
     <h3>流れ</h3>
@@ -1072,6 +1084,7 @@ const RULES2 = {
       <li>あがり点 ＝ 最後に出した駒の点数。</li>
       <li>7枚目（伏せ）＋8枚目（攻め）が同種であがり → <b>×2</b>。</li>
       <li>あがった人（手役宣言者）が次の親。</li>
+      <li>ホストはロビーでモンテカルロ探索または強化学習（RL）CPUを選べます。</li>
     </ul>`,
 };
 

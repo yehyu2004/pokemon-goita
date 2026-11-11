@@ -12,7 +12,9 @@
     "test:reconnect": "node test/reconnect_act.js",
     "test:bot": "node test/bot_strength.js",
     "test:fiveshi": "node test/bot_fiveshi.js",
-    "test:fiveshi:strength": "node test/bot_fiveshi_strength.js"
+    "test:fiveshi:strength": "node test/bot_fiveshi_strength.js",
+    "test:rl-bot": "node test/rl_bot.test.js",
+    "test:rl-bot:socket": "node test/rl_bot_socket.test.js"
   },
   "engines": {
     "node": ">=18"

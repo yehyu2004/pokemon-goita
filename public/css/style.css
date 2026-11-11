@@ -176,6 +176,19 @@ button, input { font: inherit; }
 .rename-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .lobby-identity .rename-inline { flex: 1; }
 .rename-inline .text-input { flex: 1; min-width: 0; }
+.cpu-type-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--paper-border);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: .8rem;
+}
+.cpu-type-control select { width: auto; min-width: 220px; height: 36px; }
+.cpu-type-control select:disabled { opacity: 1; color: var(--ink); }
 .lobby-actions { display: flex; gap: 8px; width: 100%; }
 .lobby-actions .btn { flex: 1 1 0; min-width: 0; }
 #startStatus { display: none; width: 100%; margin: 0; padding: 9px 12px; border: 1.5px solid var(--paper-border); border-radius: 10px; color: var(--ink-soft); text-align: center; }
@@ -424,6 +437,8 @@ button, input { font: inherit; }
   .member-remove { height: 28px; min-height: 28px; padding: 0 7px; }
   .lobby-controls { gap: 7px; }
   .lobby-identity { gap: 5px; }
+  .cpu-type-control { gap: 6px; padding: 6px 8px; font-size: .72rem; }
+  .cpu-type-control select { min-width: 0; max-width: 62%; height: 34px; padding: 0 7px; font-size: .72rem; }
   .lobby-actions { gap: 6px; }
   .lobby-actions .btn { padding: 0 8px; white-space: normal; }
   #scorebar { width: 100%; }

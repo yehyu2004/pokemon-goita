@@ -7,6 +7,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { GoitaGame } = require('./game');
 const { botAction } = require('./bot');
+const { rlAction } = require('./rl_bot');
 
 const PORT = process.env.PORT || 3000;
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
@@ -65,7 +66,8 @@ const makeCode = () => Array.from({ length: 4 }, () => CODE_CHARS[crypto.randomI
 
 function newRoom(code) {
   const room = {
-    code, host: -1, hostMember: null, started: false, game: null, botTimer: null, lastActive: Date.now(),
+    code, host: -1, hostMember: null, started: false, game: null, cpuType: 'search',
+    botTimer: null, lastActive: Date.now(),
     members: [],
     seats: [null, null, null, null],
   };
@@ -167,6 +169,7 @@ function roomSummary(room) {
     code: room.code,
     host: room.host,
     started: room.started,
+    cpuType: room.cpuType,
     seats: room.seats.map((s) => (s ? { name: s.name, bot: !!s.bot, connected: !!s.connected } : null)),
     members: room.members.map((member) => ({
       name: member.name,
@@ -294,7 +297,7 @@ function scheduleBot(room) {
   if (room.botTimer) clearTimeout(room.botTimer);
   const delay = 700 + Math.random() * 900;
   const started = Date.now();
-  const action = botAction(room.game, a.seat);
+  const action = room.cpuType === 'rl' ? rlAction(room.game, a.seat) : botAction(room.game, a.seat);
   if (!action) return;
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
@@ -385,6 +388,18 @@ io.on('connection', (socket) => {
     }
     const result = joinRoom(socket, rooms.get(code), name, token);
     if (cb) cb(result);
+  });
+
+  socket.on('setCpuType', (payload = {}, cb) => {
+    const room = rooms.get(socket.data.roomCode);
+    const cpuType = payload && payload.cpuType;
+    if (!room || room.started || !isHostSocket(room, socket)
+      || !['search', 'rl'].includes(cpuType)) {
+      return cb && cb({ ok: false });
+    }
+    room.cpuType = cpuType;
+    if (cb) cb({ ok: true });
+    broadcast(room, null);
   });
 
   socket.on('addBot', (_q, cb) => {
