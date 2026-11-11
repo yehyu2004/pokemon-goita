@@ -96,4 +96,10 @@ npm test   # 規則引擎隨機對局測試 + socket E2E
 - 後端：Express + Socket.IO（server-authoritative，防作弊）
 - 前端：Vanilla JS + Web Animations API，無 build step
 - 音效：WebAudio 即時合成，無音檔
-- 圖像：寶可夢官方立繪（自架於 `public/sprites/`）
+- 圖像：寶可夢官方立繪（自架於 `public/sprites/`，版權說明見下方）
+
+## 版權說明 / Copyright
+
+這是非營利的粉絲專案，與任天堂、Creatures、GAME FREAK、The Pokémon Company 無關。寶可夢名稱與 `public/sprites/` 內的圖片版權屬於上述公司，不適用本專案的 MIT 授權。MIT 授權只涵蓋本專案自己寫的程式碼。
+
+This is a non-commercial fan project and is not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company. Pokémon names and the images in `public/sprites/` are the property of their respective owners and are not covered by this project's MIT license. The MIT license applies only to the original code in this repository.
