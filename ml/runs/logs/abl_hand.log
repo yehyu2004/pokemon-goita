@@ -1,0 +1,3 @@
+[sarsa] 0 rounds  eps=0.200  vs rule: -38.07 ± 0.37  (1s)
+[sarsa] 1000000 rounds  eps=0.020  vs rule: 0.93 ± 0.80  (91s)
+saved ml/runs/abl_hand.json

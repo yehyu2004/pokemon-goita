@@ -1,0 +1,14 @@
+{"a":"linear:ml/runs/mc.json","b":"mcfix:100","seedBase":2000000000,"pairs":2000,"meanMargin":4.1425,"se":0.4350813082027008,"ci95":[3.2897406359227066,4.9952593640772935],"roundWinRate":0.594,"seconds":340.832}
+linear:ml/runs/mc.json vs mcfix:100: margin 4.14 ± 0.85 pts/round (95% CI), round win rate 59.4%, 2000 paired deals
+{"a":"linear:ml/runs/mc.json","b":"mcrl:100:ml/runs/mc.json","seedBase":2000000000,"pairs":2000,"meanMargin":-4.7575,"se":0.38801046756043717,"ci95":[-5.518000516418457,-3.9969994835815434],"roundWinRate":0.4675,"seconds":532.173}
+linear:ml/runs/mc.json vs mcrl:100:ml/runs/mc.json: margin -4.76 ± 0.76 pts/round (95% CI), round win rate 46.8%, 2000 paired deals
+{"a":"mcfix:100","b":"rule","seedBase":2000000000,"pairs":2000,"meanMargin":10.1225,"se":0.4004421604138583,"ci95":[9.337633365588838,10.907366634411163],"roundWinRate":0.61225,"seconds":397.864}
+mcfix:100 vs rule: margin 10.12 ± 0.78 pts/round (95% CI), round win rate 61.2%, 2000 paired deals
+{"a":"mcrl:100:ml/runs/mc.json","b":"rule","seedBase":2000000000,"pairs":2000,"meanMargin":13.6225,"se":0.4275937500508413,"ci95":[12.784416249900351,14.46058375009965],"roundWinRate":0.65225,"seconds":561.165}
+mcrl:100:ml/runs/mc.json vs rule: margin 13.62 ± 0.84 pts/round (95% CI), round win rate 65.2%, 2000 paired deals
+{"a":"linear:ml/runs/mc.json","b":"rule","seedBase":3000000000,"pairs":1000,"matches":2000,"matchWinRate":0.8675,"se":0.00920752564636816,"ci95":[0.8494532497331184,0.8855467502668817],"meanRoundsPerMatch":7.235,"seconds":0.577}
+linear:ml/runs/mc.json vs rule: match win rate 86.8% ± 1.8 (95% CI), 2000 matches, 7.2 rounds/match
+{"a":"linear:ml/runs/sarsa.json","b":"rule","seedBase":3000000000,"pairs":1000,"matches":2000,"matchWinRate":0.861,"se":0.00939506611298015,"ci95":[0.8425856704185589,0.8794143295814411],"meanRoundsPerMatch":7.154,"seconds":0.563}
+linear:ml/runs/sarsa.json vs rule: match win rate 86.1% ± 1.8 (95% CI), 2000 matches, 7.2 rounds/match
+{"a":"linear:ml/runs/q.json","b":"rule","seedBase":3000000000,"pairs":1000,"matches":2000,"matchWinRate":0.8625,"se":0.009188480732862119,"ci95":[0.8444905777635903,0.8805094222364098],"meanRoundsPerMatch":7.232,"seconds":0.548}
+linear:ml/runs/q.json vs rule: match win rate 86.3% ± 1.8 (95% CI), 2000 matches, 7.2 rounds/match
