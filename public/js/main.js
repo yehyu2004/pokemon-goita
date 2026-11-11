@@ -1022,7 +1022,7 @@ const RULES2 = {
       <li>あがり分數 = 最後打出的牌分數。</li>
       <li>第 7（伏せ）+ 第 8（攻め）張同種連打あがり → <b>×2</b>。</li>
       <li>贏的人（或手役宣言者）當下一回合的親。</li>
-      <li>房主可在大廳選擇蒙地卡羅搜尋、線性強化學習或 DQN CPU。</li>
+      <li>搜尋 CPU 以蒙地卡羅模擬決定五し；RL 與 DQN CPU 使用學習式 LinUCB 情境 bandit。</li>
     </ul>`,
   en: `
     <h3>Turn flow</h3>
@@ -1053,7 +1053,7 @@ const RULES2 = {
       <li>Agari score = points of the last played tile.</li>
       <li>7th (facedown) + 8th (attack) tiles of the same kind for agari → <b>×2</b>.</li>
       <li>The winner (or yaku declarer) deals next round.</li>
-      <li>The host can choose Monte Carlo search, linear RL, or DQN CPUs in the lobby.</li>
+      <li>Search CPUs use Monte Carlo simulation for five-shi choices; RL and DQN CPUs use a learned LinUCB contextual bandit.</li>
     </ul>`,
   ja: `
     <h3>流れ</h3>
@@ -1084,7 +1084,7 @@ const RULES2 = {
       <li>あがり点 ＝ 最後に出した駒の点数。</li>
       <li>7枚目（伏せ）＋8枚目（攻め）が同種であがり → <b>×2</b>。</li>
       <li>あがった人（手役宣言者）が次の親。</li>
-      <li>ホストはロビーでモンテカルロ探索、線形強化学習、またはDQN CPUを選べます。</li>
+      <li>探索CPUはモンテカルロ・シミュレーションで五しを判断し、RL・DQN CPUは学習済みLinUCBコンテキストバンディットを使います。</li>
     </ul>`,
 };
 
