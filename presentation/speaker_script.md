@@ -9,7 +9,7 @@ Hi everyone, I'm Betty. My project is about teaching a computer to play Goita, a
 Goita is a 4-player team game where you cannot see the other players' hands, so it is a step up from the fully observable games we used in class.
 I will compare three RL methods from the course against a Monte Carlo search player.
 
-## Slide 2: Motivation: I built an online Goita game
+## Slide 2: I built an online Goita game
 
 (about 45 s)
 This is a game I built myself. You can play it online with friends in the browser or inside Discord, and CPU players fill empty seats. The QR code opens the game, so you can try it right now. The CPU there is the search bot, not the RL agent.
@@ -116,7 +116,7 @@ Against the rule bot, all three linear agents win about 86 percent of matches. A
 A margin of 3 to 5 points per round looks small, but a match lasts about 7 rounds, so it adds up to a clear match advantage.
 The last row is the deep Q-network, which I explain next.
 
-## Slide 16: Extension: Deep Q-Network
+## Slide 16: Deep Q-Network
 
 (about 45 s)
 Deep learning is not part of this course, so this is an extension. I replaced the linear model with a small neural network: 79 inputs, two hidden layers of 64 units, and one Q value output. It is trained with Q-learning, a replay buffer, and a target network, like the Atari DQN.
