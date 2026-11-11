@@ -1,0 +1,2 @@
+{"a":"mc","b":"rule","seedBase":1000000000,"pairs":1000,"meanMargin":9.705,"se":0.5915131975390427,"ci95":[8.545634132823476,10.864365867176524],"roundWinRate":0.605,"seconds":101.543}
+mc vs rule: margin 9.71 ± 1.16 pts/round (95% CI), round win rate 60.5%, 1000 paired deals

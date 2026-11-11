@@ -1,0 +1,3 @@
+rounds,seconds,eps,margin_vs_rule,ci95_halfwidth,round_win_rate
+0,0.7,0.200,-38.070,0.372,0.0107
+1000000,137.5,0.020,9.043,0.829,0.6332

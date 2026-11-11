@@ -1,0 +1,6 @@
+{"a":"linear:ml/runs/abl_memory.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":4.638,"se":0.18468434267864053,"ci95":[4.276018688349865,4.999981311650135],"roundWinRate":0.56605,"seconds":0.935}
+linear:ml/runs/abl_memory.json vs rule: margin 4.64 ± 0.36 pts/round (95% CI), round win rate 56.6%, 10000 paired deals
+{"a":"linear:ml/runs/abl_counts.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":8.526,"se":0.18516117537455098,"ci95":[8.16308409626588,8.88891590373412],"roundWinRate":0.6273,"seconds":1.119}
+linear:ml/runs/abl_counts.json vs rule: margin 8.53 ± 0.36 pts/round (95% CI), round win rate 62.7%, 10000 paired deals
+{"a":"linear:ml/runs/abl_hand.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":0.2525,"se":0.17627246402418473,"ci95":[-0.09299402948740204,0.597994029487402],"roundWinRate":0.52945,"seconds":1.026}
+linear:ml/runs/abl_hand.json vs rule: margin 0.25 ± 0.35 pts/round (95% CI), round win rate 52.9%, 10000 paired deals

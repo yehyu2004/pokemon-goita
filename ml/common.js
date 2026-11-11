@@ -136,7 +136,20 @@ function h(...vals) {
 const c3 = (v) => Math.min(v, 3);
 const c4 = (v) => Math.min(v, 4);
 
+// Feature-group ablation for experiments: GOITA_ABLATE=memory,counts,hand
+const ABLATE = new Set((process.env.GOITA_ABLATE || '').split(',').filter(Boolean));
+const ZERO_UNSEEN = new Array(NK).fill(0);
+function ablate(obs) {
+  if (!ABLATE.size) return obs;
+  const o = { ...obs };
+  if (ABLATE.has('memory')) o.unseen = ZERO_UNSEEN;
+  if (ABLATE.has('counts')) o.lens = [obs.lens[0], 0, 0, 0];
+  return o;
+}
+const NO_HAND = ABLATE.has('hand');
+
 function features(obs, a) {
+  obs = ablate(obs);
   const f = [];
   const T = a.T;
   const partnerLen = obs.lens[2];
@@ -149,25 +162,27 @@ function features(obs, a) {
   f.push(h(3, T, partnerLen));
   f.push(h(4, T, minOppLen));
   // afterstate hand composition
-  for (let k = 0; k < NK; k++) {
-    f.push(h(10, k, c4(a.cntAfter[k])));
-    f.push(h(11, k, c3(a.cntAfter[k]), c4(obs.unseen[k])));
+  if (!NO_HAND) {
+    for (let k = 0; k < NK; k++) {
+      f.push(h(10, k, c4(a.cntAfter[k])));
+      f.push(h(11, k, c3(a.cntAfter[k]), c4(obs.unseen[k])));
+    }
+    f.push(h(12, a.cntAfter[OU], ouUp));
   }
-  f.push(h(12, a.cntAfter[OU], ouUp));
   if (a.up >= 0) {
     const u = a.up;
     f.push(h(20, T, u));
     f.push(h(21, u, c4(obs.unseen[u]), unseenOu));
-    f.push(h(22, u, c3(a.cntAfter[u])));
+    if (!NO_HAND) f.push(h(22, u, c3(a.cntAfter[u])));
     f.push(h(23, u, a.lenAfter));
     f.push(h(24, u, minOppLen));
-    f.push(h(25, u, c3(a.cntAfter[u]), c4(obs.unseen[u]), ouUp));
+    if (!NO_HAND) f.push(h(25, u, c3(a.cntAfter[u]), c4(obs.unseen[u]), ouUp));
   }
   if (T === T_ATTACK) {
     const d = a.down;
     f.push(h(30, obs.mode === 'continue' ? 1 : 0, a.up));
     f.push(h(31, d));
-    f.push(h(32, d, c3(a.cntAfter[d])));
+    if (!NO_HAND) f.push(h(32, d, c3(a.cntAfter[d])));
     f.push(h(33, d, a.lenAfter));
     f.push(h(34, d, a.up));
   }
@@ -221,6 +236,6 @@ class LinearQ {
 }
 
 module.exports = {
-  mulberry32, observe, enumerateActions, features, LinearQ,
+  mulberry32, observe, enumerateActions, features, LinearQ, NK, TOTAL, OU,
   KIDX, PTS, T_ATTACK, T_RESPOND, T_RECV_AGARI, T_PASS,
 };

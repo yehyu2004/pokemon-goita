@@ -46,6 +46,17 @@ function makeAgent(spec) {
   if (spec === 'random') return randomAgent();
   if (spec === 'rule') return ruleAgent();
   if (spec === 'mc') return mcAgent();
+  if (spec.startsWith('mcfix:')) {
+    const samples = Number(spec.split(':')[1]);
+    return { name: spec, act: (game, seat) => mcAction(game, seat, { samples }) };
+  }
+  if (spec.startsWith('mcrl:')) {
+    const [, n, ...path] = spec.split(':');
+    const rl = linearAgent(LinearQ.load(path.join(':')));
+    const opts = { samples: Number(n), rollout: (game, seat) => rl.act(game, seat) };
+    return { name: spec, act: (game, seat) => mcAction(game, seat, opts) };
+  }
+  if (spec.startsWith('dqn:')) return require('./nn').dqnAgent(require('./nn').MLP.load(spec.slice(4)), spec);
   if (spec.startsWith('linear:')) return linearAgent(LinearQ.load(spec.slice(7)), spec);
   throw new Error(`unknown agent ${spec}`);
 }

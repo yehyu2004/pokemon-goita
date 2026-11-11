@@ -7,7 +7,9 @@ const FIVESHI_BUDGET_MS = 135;
 const FIVESHI_MAX_SAMPLES = 400;
 const FIVESHI_MAX_SAMPLE_ATTEMPTS = 100;
 
-function botAction(game, seat) {
+function botAction(game, seat, opts = {}) {
+  const rollout = opts.rollout || rolloutAction;
+  const fixedSamples = opts.samples || 0;
   const mode = game.awaiter.mode;
   const hand = game.hands[seat];
   const legal = game.legalOptions(seat);
@@ -92,10 +94,11 @@ function botAction(game, seat) {
   const unknownPool = buildDeck().filter((tile) => !knownIds.has(tile.id));
   const totals = candidates.map(() => ({ sum: 0, count: 0 }));
   const start = performance.now();
-  const deadline = start + 400;
+  const deadline = fixedSamples ? Infinity : start + 400;
+  const maxSamples = fixedSamples || 200;
   let samples = 0;
 
-  while (samples < 200 && performance.now() < deadline) {
+  while (samples < maxSamples && performance.now() < deadline) {
     const sample = [...unknownPool];
     for (let i = sample.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -117,7 +120,7 @@ function botAction(game, seat) {
         complete = false;
         break;
       }
-      const result = evaluateCandidate(world, seat, candidate.action, ownTeam, baseScores, deadline);
+      const result = evaluateCandidate(world, seat, candidate.action, ownTeam, baseScores, deadline, rollout);
       if (result === null) {
         complete = false;
         break;
@@ -131,7 +134,7 @@ function botAction(game, seat) {
       totals[i].count++;
     }
     samples++;
-    if (samples >= 6 && performance.now() - start >= 120) break;
+    if (!fixedSamples && samples >= 6 && performance.now() - start >= 120) break;
   }
 
   let bestIndex = 0;
@@ -388,7 +391,7 @@ function cloneSampledGame(game) {
   return Object.assign(Object.create(GoitaGame.prototype), structuredClone(state), { rng: Math.random });
 }
 
-function evaluateCandidate(world, seat, action, ownTeam, baseScores, deadline) {
+function evaluateCandidate(world, seat, action, ownTeam, baseScores, deadline, rollout = rolloutAction) {
   const game = cloneSampledGame(world);
   const first = game.act(seat, action);
   if (!first.ok) return undefined;
@@ -399,7 +402,7 @@ function evaluateCandidate(world, seat, action, ownTeam, baseScores, deadline) {
     if (!awaiter) break;
     const nextAction = awaiter.mode === 'declareChoice'
       ? { type: 'declareChoice', choice: 'continue' }
-      : rolloutAction(game, awaiter.seat);
+      : rollout(game, awaiter.seat);
     if (!nextAction) break;
     const result = game.act(awaiter.seat, nextAction);
     if (!result.ok) break;

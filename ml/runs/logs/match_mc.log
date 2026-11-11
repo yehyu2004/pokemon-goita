@@ -1,0 +1,2 @@
+{"a":"linear:ml/runs/mc.json","b":"mc","seedBase":3000000000,"pairs":500,"matches":1000,"matchWinRate":0.712,"se":0.01478340617707545,"ci95":[0.6830245238929321,0.7409754761070678],"meanRoundsPerMatch":7.186,"seconds":876.928}
+linear:ml/runs/mc.json vs mc: match win rate 71.2% ± 2.9 (95% CI), 1000 matches, 7.2 rounds/match

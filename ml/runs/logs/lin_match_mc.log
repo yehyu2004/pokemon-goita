@@ -1,0 +1,7 @@
+{"a":"linear:ml/runs/mc.json","b":"mc","seedBase":3000000000,"pairs":500,"matches":1000,"matchWinRate":0.709,"se":0.014284470315148881,"ci95":[0.6810024381823081,0.7369975618176918],"meanRoundsPerMatch":7.206,"seconds":448.293}
+linear:ml/runs/mc.json vs mc: match win rate 70.9% ± 2.8 (95% CI), 1000 matches, 7.2 rounds/match
+{"a":"linear:ml/runs/sarsa.json","b":"mc","seedBase":3000000000,"pairs":500,"matches":1000,"matchWinRate":0.678,"se":0.015592249243548736,"ci95":[0.6474391914826445,0.7085608085173556],"meanRoundsPerMatch":7.322,"seconds":480.824}
+linear:ml/runs/sarsa.json vs mc: match win rate 67.8% ± 3.1 (95% CI), 1000 matches, 7.3 rounds/match
+{"a":"linear:ml/runs/q.json","b":"mc","seedBase":3000000000,"pairs":500,"matches":1000,"matchWinRate":0.647,"se":0.01569313700629022,"ci95":[0.6162414514676712,0.6777585485323289],"meanRoundsPerMatch":7.354,"seconds":481.564}
+linear:ml/runs/q.json vs mc: match win rate 64.7% ± 3.1 (95% CI), 1000 matches, 7.4 rounds/match
+ALLDONE

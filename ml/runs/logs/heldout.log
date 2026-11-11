@@ -1,0 +1,22 @@
+{"a":"linear:ml/runs/mc.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":10.7695,"se":0.17678705365844427,"ci95":[10.42299737482945,11.116002625170552],"roundWinRate":0.65985,"seconds":0.502}
+linear:ml/runs/mc.json vs rule: margin 10.77 ± 0.35 pts/round (95% CI), round win rate 66.0%, 10000 paired deals
+{"a":"linear:ml/runs/mc.json","b":"random","seedBase":2000000000,"pairs":10000,"meanMargin":24.551,"se":0.14500669844618078,"ci95":[24.266786871045483,24.835213128954514],"roundWinRate":0.8795,"seconds":0.559}
+linear:ml/runs/mc.json vs random: margin 24.55 ± 0.28 pts/round (95% CI), round win rate 87.9%, 10000 paired deals
+{"a":"linear:ml/runs/sarsa.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":10.7485,"se":0.17526350591224124,"ci95":[10.404983528412007,11.092016471587993],"roundWinRate":0.66535,"seconds":0.624}
+linear:ml/runs/sarsa.json vs rule: margin 10.75 ± 0.34 pts/round (95% CI), round win rate 66.5%, 10000 paired deals
+{"a":"linear:ml/runs/sarsa.json","b":"random","seedBase":2000000000,"pairs":10000,"meanMargin":25.1075,"se":0.14382858909585416,"ci95":[24.825595965372127,25.389404034627876],"roundWinRate":0.8888,"seconds":0.681}
+linear:ml/runs/sarsa.json vs random: margin 25.11 ± 0.28 pts/round (95% CI), round win rate 88.9%, 10000 paired deals
+{"a":"linear:ml/runs/q.json","b":"rule","seedBase":2000000000,"pairs":10000,"meanMargin":10.336,"se":0.17704475390275565,"ci95":[9.9889922823506,10.683007717649401],"roundWinRate":0.66495,"seconds":0.53}
+linear:ml/runs/q.json vs rule: margin 10.34 ± 0.35 pts/round (95% CI), round win rate 66.5%, 10000 paired deals
+{"a":"linear:ml/runs/q.json","b":"random","seedBase":2000000000,"pairs":10000,"meanMargin":24.019,"se":0.1499166815305734,"ci95":[23.725163304200073,24.312836695799923],"roundWinRate":0.87805,"seconds":0.546}
+linear:ml/runs/q.json vs random: margin 24.02 ± 0.29 pts/round (95% CI), round win rate 87.8%, 10000 paired deals
+{"a":"rule","b":"random","seedBase":2000000000,"pairs":10000,"meanMargin":17.9685,"se":0.16885023486860418,"ci95":[17.637553539657535,18.299446460342462],"roundWinRate":0.7904,"seconds":0.372}
+rule vs random: margin 17.97 ± 0.33 pts/round (95% CI), round win rate 79.0%, 10000 paired deals
+{"a":"linear:ml/runs/q.json","b":"mc","seedBase":2000000000,"pairs":1000,"meanMargin":3.075,"se":0.5969721524080942,"ci95":[1.9049345812801355,4.245065418719864],"roundWinRate":0.5885,"seconds":96.005}
+linear:ml/runs/q.json vs mc: margin 3.08 ± 1.17 pts/round (95% CI), round win rate 58.9%, 1000 paired deals
+{"a":"linear:ml/runs/sarsa.json","b":"mc","seedBase":2000000000,"pairs":1000,"meanMargin":4.445,"se":0.5988117822409222,"ci95":[3.271328906807793,5.618671093192208],"roundWinRate":0.598,"seconds":91.02}
+linear:ml/runs/sarsa.json vs mc: margin 4.45 ± 1.17 pts/round (95% CI), round win rate 59.8%, 1000 paired deals
+{"a":"linear:ml/runs/mc.json","b":"mc","seedBase":2000000000,"pairs":1000,"meanMargin":4.805,"se":0.5833757813813518,"ci95":[3.66158346849255,5.9484165315074495],"roundWinRate":0.601,"seconds":96.474}
+linear:ml/runs/mc.json vs mc: margin 4.80 ± 1.14 pts/round (95% CI), round win rate 60.1%, 1000 paired deals
+{"a":"mc","b":"rule","seedBase":2000000000,"pairs":1000,"meanMargin":10.66,"se":0.56849589935864,"ci95":[9.545748037257066,11.774251962742934],"roundWinRate":0.6195,"seconds":102.608}
+mc vs rule: margin 10.66 ± 1.11 pts/round (95% CI), round win rate 62.0%, 1000 paired deals
