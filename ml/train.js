@@ -71,6 +71,7 @@ async function main() {
     evalEvery: Number(args.evalEvery || 25000),
     evalPairs: Number(args.evalPairs || 2000),
     out: args.out || `ml/runs/${args.algo || 'mc'}.json`,
+    ablate: process.env.GOITA_ABLATE || '',
   };
   if (!['mc', 'sarsa', 'q'].includes(cfg.algo)) throw new Error('algo must be mc|sarsa|q');
   fs.mkdirSync(require('node:path').dirname(cfg.out), { recursive: true });
