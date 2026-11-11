@@ -137,10 +137,10 @@ Outputs: [`dqn.log`](runs/logs/dqn.log) and [`dqn_final.log`](runs/logs/dqn_fina
 
 ## Five-shi contextual bandit
 
-Build the 10,000-situation table using four redeal rollouts per situation, then train each policy for 40,000 steps. The `table` mode supports `--n`, `--R`, `--workers`, and `--out`; `train` supports `--algo`, `--steps`, `--eps`, `--alpha`, `--seed`, `--evalEvery`, `--table`, and `--out`.
+Build the 10,000-situation table using eight redeal rollouts per situation, then train each policy for 40,000 steps. The `table` mode supports `--n`, `--R`, `--workers`, and `--out`; `train` supports `--algo`, `--steps`, `--eps`, `--alpha`, `--seed`, `--evalEvery`, `--table`, and `--out`.
 
 ```sh
-node ml/fiveshi.js table --n 10000 --R 4 --workers 8 \
+node ml/fiveshi.js table --n 10000 --R 8 --workers 8 \
   --out ml/runs/fiveshi_table.json > ml/runs/logs/fiveshi_table.log
 for algo in egreedy linucb; do
   for seed in 1 2 3; do
