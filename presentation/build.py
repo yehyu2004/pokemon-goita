@@ -216,7 +216,7 @@ foot(s, '1,000,000 self-play rounds each, about 85 s per run.')
 # 8
 s = page('EVALUATION', 'Baselines and evaluation')
 head(s, M, 1.95, 5.8, 'OPPONENTS')
-for i, (col, b, r) in enumerate([(BASE, 'Random', 'uniform over the legal moves'), (BASE, 'Rule-based bot', 'fixed hand-written rules, no search, no learning'),
+for i, (col, b, r) in enumerate([(BASE, 'Random', 'uniform over the legal moves'), (BASE, 'Rule-based bot', 'fixed hand-written rules'),
                                  (SEARCH, 'Monte Carlo search bot', 'game CPU: simulates 200 deals per move, no learning')]):
     y = 2.45 + i * 0.98
     dot(s, M + 0.03, y + 0.1, 0.22, col); tb(s, M + 0.45, y, 6.4, 0.4, b, 24, True); tb(s, M + 0.45, y + 0.45, 6.4, 0.35, r, 18, color=MUTE)
