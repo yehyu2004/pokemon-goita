@@ -20,7 +20,7 @@ plt.rcParams.update({
     'xtick.major.size': 0, 'ytick.major.size': 0, 'axes.axisbelow': True,
     'legend.frameon': False, 'savefig.transparent': True, 'figure.dpi': 220,
 })
-SIZE = (7.0, 4.3)
+SIZE = (6.7, 4.2)
 ERR = dict(ecolor=INK, elinewidth=1.4, capsize=5, capthick=1.4)
 
 
@@ -64,9 +64,9 @@ def learning_curve():
         x, y = curve(f'early_{a}.curve.csv', 200000)
         ax.plot(x, y, color=COL[a], lw=2.4, label=NAME[a])
     value_axis(ax)
-    ax.text(198, 1.2, 'rule bot level', ha='right', va='bottom', color=MUTE, fontsize=14, style='italic')
+    ax.text(198, 1.2, 'rule-based bot level', ha='right', va='bottom', color=MUTE, fontsize=14, style='italic')
     ax.set_xlabel('training rounds (thousands)')
-    ax.set_ylabel('points per round vs rule bot')
+    ax.set_ylabel('points per round vs rule-based bot')
     ax.set_ylim(-42, 16); ax.set_xlim(-4, 204)
     ax.legend(loc='lower right', fontsize=15, bbox_to_anchor=(1, 0.08))
     fig.tight_layout(); save(fig, 'curve.png')
@@ -83,7 +83,7 @@ def head_to_head():
     ax.set_xticks(range(3))
     ax.set_xticklabels([f'{NAME[a]}\nwins {w:.1%} of rounds' for a, w in zip(ags, win)], fontsize=14)
     value_axis(ax); ax.set_ylim(0, 7.4); ax.set_yticks([0, 2, 4, 6])
-    ax.set_ylabel('points per round vs search bot')
+    ax.set_ylabel('points per round vs Monte Carlo search')
     fig.tight_layout(); save(fig, 'h2h.png')
 
 
@@ -97,10 +97,10 @@ def hypothesis():
     ax.text(1.92, 0.3, 'RL ahead', color=MUTE, fontsize=14, style='italic', ha='right', va='bottom')
     ax.text(1.92, -0.3, 'search ahead', color=MUTE, fontsize=14, style='italic', ha='right', va='top')
     ax.set_xlim(-0.55, 1.95)
-    ax.set_xticks([0, 1]); ax.set_xticklabels(['Search with\nrule bot rollouts', 'Search with\nRL rollouts'], fontsize=15)
+    ax.set_xticks([0, 1]); ax.set_xticklabels(['Search with\nrule-based rollouts', 'Search with\nRL rollouts'], fontsize=15)
     ax.xaxis.set_ticks_position('top'); ax.spines['bottom'].set_visible(False)
     value_axis(ax); ax.set_ylim(-7.2, 6.6); ax.set_yticks([-5, 0, 5]); ax.set_yticklabels(['\u22125', '0', '+5'])
-    ax.set_ylabel('RL points per round vs search')
+    ax.set_ylabel('RL margin vs Monte Carlo search')
     fig.tight_layout(); save(fig, 'hyp.png')
 
 
@@ -119,7 +119,7 @@ def hbars(names, vals, colors, xlabel, xmax, fname, fmt='{:+.2f}'):
 def ablation():
     hbars(['All features', 'No hand sizes', 'No card memory', 'No hand shape'],
           [(10.75, 0.34), (8.53, 0.36), (4.64, 0.36), (0.25, 0.35)],
-          [COL['sarsa'], BASE, BASE, BASE], 'SARSA points per round vs rule bot', 13.6, 'abl.png')
+          [COL['sarsa'], BASE, BASE, BASE], 'SARSA points per round vs rule-based bot', 13.6, 'abl.png')
 
 
 def fiveshi_vals():
@@ -133,7 +133,7 @@ def fiveshi_vals():
         fs = sorted(glob.glob(os.path.join(LOGS, p)))
         return sum(last(f) for f in fs) / len(fs)
     return [('Old rule', tab['legacy rule'], BASE), ('Always redeal', tab['always redeal'], BASE),
-            ('Search bot', tab['production search'], SEARCH),
+            ('Monte Carlo search', tab['production search'], SEARCH),
             ('\u03b5-greedy', mean('fiveshi_egreedy_s*.log'), '#EE9A92'), ('LinUCB', mean('fiveshi_linucb_s*.log'), ACC)]
 
 
@@ -152,7 +152,7 @@ def dqn_curve():
     ax.text(392, y[-1] + 1.6, 'DQN', color=COL['dqn'], fontsize=17, fontweight='bold', ha='right', va='bottom')
     ax.text(392, best - 1.3, 'best linear agent (SARSA)', color=COL['sarsa'], fontsize=15, fontweight='bold', ha='right', va='top')
     value_axis(ax)
-    ax.set_xlabel('training rounds (thousands)'); ax.set_ylabel('points per round vs rule bot')
+    ax.set_xlabel('training rounds (thousands)'); ax.set_ylabel('points per round vs rule-based bot')
     ax.set_ylim(-28, 22); ax.set_xlim(-8, 408)
     fig.tight_layout(); save(fig, 'dqn.png')
 
@@ -171,7 +171,7 @@ def behavior():
     h = 0.36
     for i, (label, key) in enumerate(pick):
         y = len(pick) - 1 - i
-        for dy, v, col, name in [(h / 2, rows[key][0], COL['dqn'], 'DQN'), (-h / 2, rows[key][1], BASE, 'Rule bot')]:
+        for dy, v, col, name in [(h / 2, rows[key][0], COL['dqn'], 'DQN'), (-h / 2, rows[key][1], BASE, 'Rule-based bot')]:
             ax.barh(y + dy, v, height=h, color=col, label=name if i == 0 else None)
             ax.text(v + 1.5, y + dy, f'{v:.0f}%', va='center', fontsize=16, fontweight='bold')
     ax.set_yticks(range(len(pick))); ax.set_yticklabels([p[0] for p in pick][::-1], fontsize=14.5, linespacing=1.1)
@@ -185,9 +185,9 @@ def behavior():
 
 def overview():
     groups = [
-        ('vs rule bot', 'points per round',
-         [('Search\nbot', margin('mc', 'rule'), SEARCH)] + [(NAME[a].replace('MC ', 'MC\n'), margin(AG(a), 'rule'), COL[a]) for a in COL]),
-        ('vs search bot', 'points per round',
+        ('vs rule-based bot', 'points per round',
+         [('Monte\nCarlo\nsearch', margin('mc', 'rule'), SEARCH)] + [(NAME[a].replace('MC ', 'MC\n'), margin(AG(a), 'rule'), COL[a]) for a in COL]),
+        ('vs Monte Carlo search', 'points per round',
          [(NAME[a].replace('MC ', 'MC\n'), margin(AG(a), 'mc'), COL[a]) for a in COL]),
         ('Five-Pawn choice', 'points per decision vs always continue',
          [(n.replace(' ', '\n'), m, c) for n, m, c in fiveshi_vals()]),
