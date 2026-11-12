@@ -46,11 +46,7 @@ This is the learning curve, measured against the rule bot every 2,500 rounds.
 With untrained weights the agent loses about 38 points per round. It overtakes the rule bot within five thousand rounds. SARSA and Q-learning level off around plus 10 to plus 11 points per round by about twenty thousand rounds, and the rest of training up to one million rounds stays roughly flat.
 Monte Carlo control is lower and noisier early on, which matches what we learned: the Monte Carlo target has higher variance than the TD targets. By the end of training it reaches the same level.""",
     """(about 1 min)
-Here are the final numbers on deals the agents never saw. The numbers are average team margins in points per round, and plus or minus is the 95% confidence interval.
-Against the random player, all RL agents win by about 24 to 25 points per round, better than the rule bot's 18.
-Against the rule bot, all three RL agents win by about 10 to 11 points per round, and about two thirds of the rounds. That is the same level as the Monte Carlo search bot, which gets plus 10.7.
-So against this opponent, learning and search are equally strong. The real test is to make them play each other.""",
-    """(about 1 min)
+Against the rule bot, the RL agents and the search bot score about the same, plus 10 to 11 points per round. So the real test is to make them play each other.
 This is the main result. When the RL agents play directly against the Monte Carlo search bot, all three win, by about 3 to 5 points per round and about 59 to 60 percent of rounds. None of the confidence intervals include zero.
 Monte Carlo control and SARSA are slightly ahead of Q-learning, but their intervals overlap, so I would not claim one is better than the other.
 And the RL agent is much cheaper at play time: one dot product per move, while the search bot simulates up to 200 deals per move.""",
@@ -60,11 +56,6 @@ To test it, I fixed the search bot to 100 sampled deals per move and changed onl
 With rule bot rollouts, the RL agent still wins by about 4 points per round. With RL rollouts, the result flips: the search bot now wins by about 4.8. It also gets stronger against the rule bot, from plus 10.1 to plus 13.6.
 So the search bot was losing mainly because it modeled the other players wrongly. Search plus a learned policy is the strongest player I have, which is the same idea as AlphaGo.""",
     """(about 1 min)
-Next, which information does the agent actually use? I removed one group of features at a time, retrained SARSA for one million rounds, and tested against the rule bot.
-The hand shape features describe what my hand looks like after the move. Without them, the agent drops from plus 10.8 to almost zero, so they carry most of the skill.
-Card memory, meaning how many tiles of each kind are still unseen, is worth about half of the gain: without it the agent gets only plus 4.6.
-The number of tiles each other player has left helps a little, about 2 points per round.""",
-    """(about 1 min)
 So far I measured points per round. But players care about winning the match, which ends when a team reaches 150 points. So I also played full matches, again with each deal played twice and teams swapped.
 Against the rule bot, all three linear agents win about 86 percent of matches. Against the search bot, the linear agents win 65 to 71 percent of matches.
 A margin of 3 to 5 points per round looks small, but a match lasts about 7 rounds, so it adds up to a clear match advantage.
@@ -73,6 +64,12 @@ The last row is the deep Q-network, which I explain next.""",
 Deep learning is not part of this course, so this is an extension. I replaced the linear model with a small neural network: 79 inputs, two hidden layers of 64 units, and one Q value output. It is trained with Q-learning, a replay buffer, and a target network, like the Atari DQN.
 It passes the best linear model within 25 thousand rounds. On held-out deals it wins by 16.4 points per round against the rule bot, 10.3 against the search bot, and 5.4 against the linear agent.
 The cost: about 100 minutes of training instead of 85 seconds, and it is harder to explain.""",
+    """(about 40 s)
+What did the network actually learn? I let four DQN players play 5,000 rounds, and at every decision I asked the rule bot what it would do in the same state. They choose the same move only 49 percent of the time.
+First, card counting: when DQN holds a kind that nobody else can still have, it attacks with it 87 percent of the time, because only a King can stop it. The rule bot does that 31 percent of the time.
+Second, it saves the King: when only the King can receive, DQN uses it 42 percent of the time. The rule bot always does.
+Third, it does not receive everything. It passes 28 percent of the opponent attacks it could take, but when that opponent has two tiles left, it blocks 95 percent of the time.
+These numbers are measured. The reasons are my reading of them.""",
     """(about 40 s)
 One decision the play agents never learned: when my partner holds five Pawns, I choose to continue or to redeal. This is a contextual bandit with two arms. The context is my own hand and the dealer seat, and the reward is the round margin.
 Continuing loses about 13 points on average, so redealing is usually right. The search bot is no better than always redealing.
@@ -88,4 +85,18 @@ The rollout experiment shows why: the search bot assumes everyone plays like the
 The DQN extension is stronger still, at a much higher training cost.
 Limitations: the features are hand-made, the bandit only sees my own hand, and I have not tested against human players.
 The QR code opens the game, and the code is on GitHub. Thank you, I am happy to take questions.""",
+    """(backup, only if asked)
+Here are the final numbers on deals the agents never saw. The numbers are average team margins in points per round, and plus or minus is the 95% confidence interval.
+Against the random player, the RL agents and the search bot all win by about 24 to 26 points per round, better than the rule bot's 18.
+Against the rule bot, all three RL agents win by about 10 to 11 points per round, and about two thirds of the rounds. That is the same level as the Monte Carlo search bot, which gets plus 10.7.
+So against this opponent, learning and search are equally strong. The real test is to make them play each other.""",
+    """(backup, only if asked)
+Next, which information does the agent actually use? I removed one group of features at a time, retrained SARSA for one million rounds, and tested against the rule bot.
+The hand shape features describe what my hand looks like after the move. Without them, the agent drops from plus 10.8 to almost zero, so they carry most of the skill.
+Card memory, meaning how many tiles of each kind are still unseen, is worth about half of the gain: without it the agent gets only plus 4.6.
+The number of tiles each other player has left helps a little, about 2 points per round.""",
+    """(backup, only if asked)
+This is every pairing. Each number is the row agent's average margin per round against the column agent.
+The three linear agents are within 1.5 points of each other, and SARSA against Monte Carlo control is minus 0.3 plus or minus 0.3, so I cannot rank them.
+DQN beats every other agent, by 5 to 6 points against the linear agents and 10 against the search bot.""",
 ]

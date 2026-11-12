@@ -1,0 +1,42 @@
+agent dqn:ml/runs/dqn.json, 5000 self-play rounds from seed 2000000000, 59403 decisions with a choice
+same move as the rule bot: 48.7%
+agent   rule       n  situation: behaviour
+ 48.2%  44.4%   25598  after receiving: attack points >= 30
+ 79.6%  97.1%   25598  after receiving: attacks with my most common kind
+ 27.0%   1.5%    2074  attack with 4 tiles: keeps a pair for the last move
+ 38.4%  61.6%    1382  attack, King attack legal: attacks with King
+  0.2%   0.0%    5635  attack, King in hand: King goes face-down
+ 29.7%  12.2%    7852  attack, ba is a legal face-up: attacks with it
+ 21.5%  31.8%    8730  attack, gin is a legal face-up: attacks with it
+ 86.9%  30.7%    3025  attack, has a kind nobody else can hold: uses it
+ 37.5%  21.3%    5383  attack, hi is a legal face-up: attacks with it
+ 26.8%  32.2%    5607  attack, kaku is a legal face-up: attacks with it
+ 27.9%  22.5%    8118  attack, kin is a legal face-up: attacks with it
+ 25.1%  16.1%    9403  attack, kyo is a legal face-up: attacks with it
+ 54.2%  71.5%    1857  attack, ou is a legal face-up: attacks with it
+ 20.0%  36.2%   12325  attack, shi is a legal face-up: attacks with it
+ 17.0%  37.1%   13239  attack: face-down and face-up same kind
+ 60.3%  77.9%   15825  attack: face-down is a Pawn
+ 75.3% 100.0%   15825  attack: face-down is my cheapest tile
+ 75.4% 100.0%   15825  attack: face-up is my most common kind
+ 45.4%  65.7%   15825  attack: face-up kind is one I hold 2+ of
+ 54.8%  56.1%   15825  attack: face-up points >= 30
+  5.0%   0.0%    4846  opponent (2 tiles left) attacks, I can receive: passes
+ 30.9%   0.0%    9511  opponent (4 tiles left) attacks, I can receive: passes
+ 33.0%   0.0%   15850  opponent (6 tiles left) attacks, I can receive: passes
+ 33.8%   0.0%   14091  opponent attacks 30+ kind, I can receive: passes
+ 22.6%   0.0%   16116  opponent attacks cheap kind, I can receive: passes
+  6.9%   0.0%    1440  opponent attacks, I can receive, 2 tiles in hand: passes
+ 23.6%   0.0%    4030  opponent attacks, I can receive, 4 tiles in hand: passes
+ 26.8%   0.0%    9481  opponent attacks, I can receive, 6 tiles in hand: passes
+ 31.6%   0.0%   15256  opponent attacks, I can receive, 8 tiles in hand: passes
+ 27.9%   0.0%   30207  opponent attacks, I can receive: passes
+ 41.7% 100.0%    9126  opponent attacks, only my King can receive: uses King
+  3.4%   0.0%    3657  opponent attacks, same kind or King can receive: uses King
+ 32.7%   0.0%     790  partner attacks, I can receive, 2 tiles in hand: passes
+ 67.4% 100.0%    2091  partner attacks, I can receive, 4 tiles in hand: passes
+ 71.4% 100.0%    4282  partner attacks, I can receive, 6 tiles in hand: passes
+ 78.0% 100.0%    6208  partner attacks, I can receive, 8 tiles in hand: passes
+ 71.5%  94.1%   13371  partner attacks, I can receive: passes
+ 13.7%  12.4%    3788  partner attacks, only my King can receive: uses King
+  1.6%   0.0%    1793  partner attacks, same kind or King can receive: uses King

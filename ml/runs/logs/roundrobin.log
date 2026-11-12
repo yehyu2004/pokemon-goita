@@ -1,0 +1,12 @@
+{"a":"linear:ml/runs/sarsa.json","b":"linear:ml/runs/mc.json","seedBase":2000000000,"pairs":10000,"meanMargin":-0.2875,"se":0.16789670427179448,"ci95":[-0.6165775403727172,0.041577540372717214],"roundWinRate":0.5003,"seconds":1.05}
+linear:ml/runs/sarsa.json vs linear:ml/runs/mc.json: margin -0.29 ± 0.33 pts/round (95% CI), round win rate 50.0%, 10000 paired deals
+{"a":"linear:ml/runs/q.json","b":"linear:ml/runs/mc.json","seedBase":2000000000,"pairs":10000,"meanMargin":-0.8675,"se":0.17166957045190276,"ci95":[-1.2039723580857293,-0.5310276419142707],"roundWinRate":0.4991,"seconds":0.878}
+linear:ml/runs/q.json vs linear:ml/runs/mc.json: margin -0.87 ± 0.34 pts/round (95% CI), round win rate 49.9%, 10000 paired deals
+{"a":"linear:ml/runs/q.json","b":"linear:ml/runs/sarsa.json","seedBase":2000000000,"pairs":10000,"meanMargin":-1.4095,"se":0.15502414077627938,"ci95":[-1.7133473159215076,-1.1056526840784924],"roundWinRate":0.4845,"seconds":0.905}
+linear:ml/runs/q.json vs linear:ml/runs/sarsa.json: margin -1.41 ± 0.30 pts/round (95% CI), round win rate 48.4%, 10000 paired deals
+{"a":"dqn:ml/runs/dqn.json","b":"linear:ml/runs/sarsa.json","seedBase":2000000000,"pairs":10000,"meanMargin":4.888,"se":0.18717170973438116,"ci95":[4.521143448920613,5.254856551079387],"roundWinRate":0.5442,"seconds":2.795}
+dqn:ml/runs/dqn.json vs linear:ml/runs/sarsa.json: margin 4.89 ± 0.37 pts/round (95% CI), round win rate 54.4%, 10000 paired deals
+{"a":"dqn:ml/runs/dqn.json","b":"linear:ml/runs/q.json","seedBase":2000000000,"pairs":10000,"meanMargin":6.2725,"se":0.18887003882076703,"ci95":[5.902314723911297,6.642685276088703],"roundWinRate":0.55595,"seconds":2.691}
+dqn:ml/runs/dqn.json vs linear:ml/runs/q.json: margin 6.27 ± 0.37 pts/round (95% CI), round win rate 55.6%, 10000 paired deals
+{"a":"mc","b":"random","seedBase":2000000000,"pairs":1000,"meanMargin":25.665,"se":0.519377057182475,"ci95":[24.647020967922348,26.68297903207765],"roundWinRate":0.844,"seconds":143.626}
+mc vs random: margin 25.66 ± 1.02 pts/round (95% CI), round win rate 84.4%, 1000 paired deals

@@ -32,6 +32,16 @@ Training outputs: [`mc.log`](runs/logs/mc.log), [`sarsa.log`](runs/logs/sarsa.lo
 
 Output: [`heldout.log`](runs/logs/heldout.log).
 
+## Round robin: remaining pairings
+
+`heldout.log` and `dqn_final.log` cover 15 of the 21 pairings among random, rule, search, MC control, SARSA, Q-learning, and DQN. This script runs the other six (linear agents against each other, DQN vs. SARSA and Q-learning, search vs. random) with the same seed base; search uses 1,000 paired deals, the rest 10,000.
+
+```sh
+sh ml/runs/logs/roundrobin.sh > ml/runs/logs/roundrobin.log
+```
+
+Output: [`roundrobin.log`](runs/logs/roundrobin.log).
+
 ## Head-to-head vs. search
 
 Here `mc` is the production Monte Carlo search agent. Each seed is played twice with the teams swapped.
@@ -173,3 +183,13 @@ node ml/example_q.js > ml/runs/logs/example_q.log
 ```
 
 Output: [`example_q.log`](runs/logs/example_q.log).
+
+## DQN behaviour vs. the rule bot
+
+Four DQN seats play 5,000 held-out rounds from seed 2,000,000,000. At every decision with more than one legal move, the rule bot is asked for its move in the same state, and both choices are tallied per situation (for example passing a receivable attack, receiving with the King, attacking with a kind nobody else can hold).
+
+```sh
+node ml/behavior.js --agent dqn:ml/runs/dqn.json --rounds 5000 > ml/runs/logs/behavior_dqn.log
+```
+
+Output: [`behavior_dqn.log`](runs/logs/behavior_dqn.log). Columns are the agent's rate, the rule bot's rate, and the number of times the situation came up.

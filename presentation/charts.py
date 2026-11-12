@@ -20,7 +20,7 @@ plt.rcParams.update({
     'xtick.major.size': 0, 'ytick.major.size': 0, 'axes.axisbelow': True,
     'legend.frameon': False, 'savefig.transparent': True, 'figure.dpi': 220,
 })
-SIZE = (7.3, 4.4)
+SIZE = (7.0, 4.3)
 ERR = dict(ecolor=INK, elinewidth=1.4, capsize=5, capthick=1.4)
 
 
@@ -157,6 +157,32 @@ def dqn_curve():
     fig.tight_layout(); save(fig, 'dqn.png')
 
 
+def behavior():
+    rows = {}
+    for l in open(os.path.join(LOGS, 'behavior_dqn.log')):
+        m = re.match(r'\s*([\d.]+)%\s+([\d.]+)%\s+\d+\s+(.+)', l)
+        if m:
+            rows[m.group(3).strip()] = (float(m.group(1)), float(m.group(2)))
+    pick = [('Passes an opponent attack\nit could receive', 'opponent attacks, I can receive: passes'),
+            ('Receives with the King when\nonly the King can', 'opponent attacks, only my King can receive: uses King'),
+            ('Attacks with a kind\nnobody else can hold', 'attack, has a kind nobody else can hold: uses it'),
+            ('Leaves the attack\nto the partner', 'partner attacks, I can receive: passes')]
+    fig, ax = plt.subplots(figsize=SIZE)
+    h = 0.36
+    for i, (label, key) in enumerate(pick):
+        y = len(pick) - 1 - i
+        for dy, v, col, name in [(h / 2, rows[key][0], COL['dqn'], 'DQN'), (-h / 2, rows[key][1], BASE, 'Rule bot')]:
+            ax.barh(y + dy, v, height=h, color=col, label=name if i == 0 else None)
+            ax.text(v + 1.5, y + dy, f'{v:.0f}%', va='center', fontsize=16, fontweight='bold')
+    ax.set_yticks(range(len(pick))); ax.set_yticklabels([p[0] for p in pick][::-1], fontsize=14.5, linespacing=1.1)
+    value_axis(ax, 'x'); ax.spines['bottom'].set_visible(False)
+    ax.set_xlim(0, 118); ax.set_xticks([0, 25, 50, 75, 100]); ax.set_xticklabels(['0%', '25%', '50%', '75%', '100%'])
+    ax.set_xlabel('share of the times the situation comes up'); ax.set_ylim(-0.5, len(pick) - 0.5)
+    ax.legend(loc='lower right', fontsize=15, ncol=2, bbox_to_anchor=(1.0, 0.99), columnspacing=1.2, handlelength=1.2)
+    fig.tight_layout(); save(fig, 'behavior.png')
+    print('behavior', {k: rows[k] for _, k in pick})
+
+
 def overview():
     groups = [
         ('vs rule bot', 'points per round',
@@ -191,4 +217,4 @@ def overview():
 
 
 if __name__ == '__main__':
-    learning_curve(); head_to_head(); hypothesis(); ablation(); fiveshi(); dqn_curve(); overview()
+    learning_curve(); head_to_head(); hypothesis(); ablation(); fiveshi(); dqn_curve(); behavior(); overview()

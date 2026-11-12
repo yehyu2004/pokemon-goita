@@ -18,10 +18,10 @@ ACC, BLUE, BASE, SEARCH = rgb('E0483C'), rgb('2F6FB3'), rgb('CFC3B2'), rgb('7A6F
 AGENT = {'mc': rgb('F0883A'), 'sarsa': rgb('3D85C6'), 'q': rgb('4BA86B'), 'dqn': rgb('8A5CC2')}
 FONT, MATH = 'Arial', 'Times New Roman'
 L, C, RT = PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.RIGHT
-W, H, M, TOTAL = 13.333, 7.5, 0.6, 19
+W, H, M, MAIN, TOTAL = 13.333, 7.5, 0.6, 18, 21
 DECK = 'Learning to Play Goita with Reinforcement Learning'
 MASCOT = {'MOTIVATION': '25', 'THE GAME': '16', 'PROBLEM': '77', 'METHOD': '26', 'EVALUATION': '19',
-          'RESULTS': '6', 'ANALYSIS': '149', 'EXTENSION': '151', 'SUMMARY': '150'}
+          'RESULTS': '6', 'ANALYSIS': '149', 'EXTENSION': '151', 'SUMMARY': '150', 'BACKUP': '19'}
 
 prs = Presentation(); prs.slide_width = Inches(W); prs.slide_height = Inches(H)
 TITLES = []
@@ -67,7 +67,7 @@ def blank():
     s = prs.slides.add_slide(prs.slide_layouts[6]); f = s.background.fill; f.solid(); f.fore_color.rgb = BG
     n = len(prs.slides)
     s.notes_slide.notes_text_frame.text = NOTES[n - 1]
-    line(s, 0, H - 0.03, W * n / TOTAL, H - 0.03, ACC, 4)
+    line(s, 0, H - 0.03, W * min(n, MAIN) / MAIN, H - 0.03, ACC, 4)
     return s
 
 
@@ -78,7 +78,7 @@ def page(kicker, title):
     s.shapes.add_picture(SPRITE(MASCOT[kicker]), Inches(W - M - 1.0), Inches(0.42), height=Inches(1.0))
     line(s, M, 1.6, W - M, 1.6); line(s, M, 1.6, M + 1.1, 1.6, ACC, 3)
     tb(s, M, 6.98, 8, 0.25, DECK, 11, color=MUTE)
-    tb(s, W - M - 2, 6.98, 2, 0.25, f'{n:02d} / {TOTAL}', 11, color=MUTE, align=RT)
+    tb(s, W - M - 2, 6.98, 2, 0.25, f'{n:02d} / {MAIN}' if n <= MAIN else 'Backup', 11, color=MUTE, align=RT)
     return s
 
 
@@ -90,14 +90,11 @@ def head(s, x, y, w, text):
     tb(s, x, y, w, 0.4, text, 14, True, ACC, spc=180)
 
 
-def chart_slide(kicker, title, img, stat, cap, items, note, stat_size=54):
+def chart_slide(kicker, title, img, items, note):
     s = page(kicker, title)
-    s.shapes.add_picture(IMG(img), Inches(M), Inches(1.9), width=Inches(7.3))
-    line(s, 8.2, 2.0, 8.2, 6.2)
-    tb(s, 8.5, 1.9, 4.25, 1.0, stat, stat_size, True, ACC)
-    tb(s, 8.5, 2.98, 4.25, 0.4, cap, 18, color=MUTE)
-    line(s, 8.5, 3.6, W - M, 3.6)
-    bullets(s, 8.5, 3.85, 4.25, items, 24, 12)
+    s.shapes.add_picture(IMG(img), Inches(M), Inches(1.9), width=Inches(7.0))
+    line(s, 7.9, 2.0, 7.9, 6.2)
+    bullets(s, 8.2, 2.05, 4.55, items, 24, 16)
     foot(s, note)
     return s
 
@@ -112,7 +109,7 @@ def table(s, y, cols, header, rows, row_h=0.7, size=23):
         dot(s, M + 0.05, yy + 0.12, 0.2, color)
         for j, ((x, w, al), v) in enumerate(zip(cols, cells)):
             b = j == 0 or (strong is not None and j >= strong)
-            runs = [(v, b, ACC if (b and j and strong == 1) else INK)] + ([(suffix, False, MUTE)] if suffix and j == 0 else [])
+            runs = [(v, b, INK)] + ([(suffix, False, MUTE)] if suffix and j == 0 else [])
             tb(s, x + (0.42 if j == 0 else 0), yy, w, 0.45, [runs], size, align=al)
         if i < len(rows) - 1: line(s, M, yy + row_h - 0.12, W - M, yy + row_h - 0.12)
 
@@ -129,17 +126,17 @@ for i, (n, rot) in enumerate(zip(['150', '6', '149', '26', '25', '77', '19', '16
 
 # 2
 s = page('MOTIVATION', 'I built an online Goita game')
-p = s.shapes.add_picture(IMG('game.png'), Inches(M), Inches(1.95), width=Inches(7.3)); p.line.color.rgb = RULE; p.line.width = Pt(1)
-line(s, 8.2, 2.0, 8.2, 6.5)
-bullets(s, 8.5, 1.95, 4.25, ['Online or in Discord', 'CPU fills empty seats', ('CPU: ', 'Monte Carlo search'), 'It never learns'], 24, 11)
-tb(s, 8.5, 4.22, 4.25, 0.5, 'Can RL learn to beat it?', 26, True, ACC)
-line(s, 8.5, 4.9, W - M, 4.9)
-s.shapes.add_picture(IMG('qr.png'), Inches(8.5), Inches(5.05), height=Inches(1.45))
-tb(s, 10.2, 5.35, 2.6, 0.4, 'Play it now', 24, True)
-tb(s, 10.2, 5.85, 2.6, 0.5, ['pokemon-goita', '.onrender.com'], 14, color=MUTE)
+p = s.shapes.add_picture(IMG('game.png'), Inches(M), Inches(1.95), width=Inches(6.9)); p.line.color.rgb = RULE; p.line.width = Pt(1)
+line(s, 7.8, 2.0, 7.8, 6.5)
+bullets(s, 8.1, 1.95, 4.65, ['Online or in Discord', 'CPU fills empty seats', ('CPU: ', 'Monte Carlo search'), 'Up to 200 deals per move',
+        'It never learns', ('Goal: ', 'beat it by self-play')], 24, 9)
+line(s, 8.1, 5.1, W - M, 5.1)
+s.shapes.add_picture(IMG('qr.png'), Inches(8.1), Inches(5.25), height=Inches(1.3))
+tb(s, 9.65, 5.45, 3.1, 0.4, 'Play it now', 24, True)
+tb(s, 9.65, 5.95, 3.1, 0.3, 'pokemon-goita.onrender.com', 14, color=MUTE)
 
 # 3
-s = page('THE GAME', 'Goita in one minute')
+s = page('THE GAME', 'Goita rules')
 bullets(s, M, 1.9, 8.0, ['4 players, 2 teams, partners sit opposite', '8 hidden tiles each, 32 tiles in total',
         'Attack: one tile face-down, then one face-up', 'Others receive with the same kind, or pass',
         'Empty your hand: your team scores the last tile', 'First team to 150 points wins'], 22, 7)
@@ -165,9 +162,9 @@ for i, (k, v) in enumerate([('Episode', 'One round (median 16 decisions)'), ('St
     tb(s, M, y, 2.3, 0.5, k, 26, True, ACC); tb(s, 3.0, y, 9.7, 0.5, v, 26)
     y += 0.92
     line(s, M, y - 0.2, W - M, y - 0.2)
-for i, t in enumerate(['Partially observable', '4 agents, 2 teams', 'Delayed reward']):
+for i, t in enumerate(['24 of 32 tiles hidden', 'Reward 0 until round end', 'No discounting (γ = 1)']):
     x = M + i * 4.1
-    tb(s, x, 5.8, 3.9, 0.4, t, 22, True, MUTE, C)
+    tb(s, x, 5.82, 3.9, 0.4, t, 20, True, MUTE, C)
     if i: line(s, x - 0.1, 5.75, x - 0.1, 6.3)
 
 # 5
@@ -176,10 +173,10 @@ tb(s, M, 1.85, W - 2 * M, 0.9, 'Q(s, a) = w · φ(s, a)', 44, True, BLUE, C, MAT
 line(s, M, 2.95, W - M, 2.95)
 head(s, M, 3.2, 5.8, 'SETUP')
 bullets(s, M, 3.65, 5.8, ['Sparse binary features', [('2', False, INK), ('20', False, INK, 30000), (' hashed weights', False, INK)],
-        'Four seats share one model', 'ε-greedy, 0.2 to 0.02'], 24, 9)
+        'Four seats share one model', 'ε-greedy 0.2 to 0.02, α = 0.02'], 24, 9)
 line(s, 6.65, 3.2, 6.65, 6.3)
 head(s, 6.95, 3.2, 5.8, 'FEATURES  φ(s, a)')
-bullets(s, 6.95, 3.65, 5.8, ['Move type and tile kind', 'Tiles left per player', 'Unseen tiles (card counting)'], 24, 9)
+bullets(s, 6.95, 3.65, 5.8, ['Move type and tile kind', 'My hand after the move', 'Tiles left per player', 'Unseen tiles (card counting)'], 24, 9)
 
 # 6
 s = page('METHOD', 'How the agent picks a move')
@@ -199,7 +196,7 @@ for j, (d, dn, u, un, q) in enumerate([('16', 'Pidgey', '6', 'Charizard', '+1.42
     if j < 3: line(s, M, y + 0.52, 7.9, y + 0.52)
 tb(s, M, 6.5, 7.3, 0.3, 'Top row: the move the agent plays.', 15, color=MUTE)
 line(s, 8.2, 2.0, 8.2, 6.2)
-bullets(s, 8.5, 2.0, 4.25, ['10 legal moves', [('Q = w · φ', True, INK), (' for each', False, INK)], 'Play the highest Q', 'No search at play time'], 24, 14)
+bullets(s, 8.45, 2.0, 4.3, ['10 legal moves', '33 active features each', [('Q = w · φ', True, INK), (' for each', False, INK)], 'King face-down: −9 to −16', 'No search at play time'], 24, 14)
 
 # 7
 s = page('METHOD', 'Three RL algorithms from the course')
@@ -213,91 +210,79 @@ for i, (a, n, t, d) in enumerate([('mc', 'Monte Carlo control', [('target = G', 
     if i: line(s, x - 0.22, 2.0, x - 0.22, 4.25)
 line(s, M, 4.5, W - M, 4.5)
 tb(s, M, 4.8, W - 2 * M, 0.7, 'w ← w + α ( target − Q(s, a) ) φ(s, a)', 34, True, BLUE, C, MATH, italic=True)
-tb(s, M, 5.75, W - 2 * M, 0.4, 'Same update rule, different target', 20, color=MUTE, align=C)
+tb(s, M, 5.75, W - 2 * M, 0.4, 's′ is the same player’s next decision. α = 0.02, no discounting.', 20, color=MUTE, align=C)
 foot(s, '1,000,000 self-play rounds each, about 85 s per run.')
 
 # 8
 s = page('EVALUATION', 'Baselines and evaluation')
 head(s, M, 1.95, 5.8, 'OPPONENTS')
-for i, (col, b, r) in enumerate([(BASE, 'Random', 'any legal move'), (BASE, 'Rule bot', 'hand-written rules'), (SEARCH, 'Search bot', 'the game CPU')]):
-    y = 2.45 + i * 0.75
-    dot(s, M + 0.03, y + 0.1, 0.22, col); tb(s, M + 0.45, y, 5.4, 0.5, [[(b, True, INK), ('   ' + r, False, INK)]], 24)
-line(s, 6.65, 1.95, 6.65, 5.2)
-head(s, 6.95, 1.95, 5.8, 'PAIRED-DEAL EVALUATION')
-bullets(s, 6.95, 2.45, 5.8, ['Each deal played twice', 'Seats swapped', 'Unseen test deals only', 'Team margin, 95% CI'], 24, 11)
-line(s, M, 5.45, W - M, 5.45)
-tb(s, M, 5.7, W - 2 * M, 0.5, [[('Search bot  ', True, INK), ('samples hidden hands and simulates every move', False, MUTE)]], 20)
+for i, (col, b, r) in enumerate([(BASE, 'Random', 'uniform over the legal moves'), (BASE, 'Rule bot', 'fixed rules: attack the most common kind'),
+                                 (SEARCH, 'Search bot (game CPU)', '200 deals or 400 ms per move, rule bot rollouts')]):
+    y = 2.45 + i * 0.98
+    dot(s, M + 0.03, y + 0.1, 0.22, col); tb(s, M + 0.45, y, 6.0, 0.4, b, 24, True); tb(s, M + 0.45, y + 0.45, 6.0, 0.35, r, 18, color=MUTE)
+line(s, 7.2, 1.95, 7.2, 5.25)
+head(s, 7.5, 1.95, 5.2, 'PAIRED-DEAL EVALUATION')
+bullets(s, 7.5, 2.45, 5.2, ['Each deal played twice', 'Seats swapped', 'Unseen test deals only', 'Team margin, 95% CI'], 24, 11)
+line(s, M, 5.5, W - M, 5.5)
+tb(s, M, 5.75, W - 2 * M, 0.5, [[('Team margin  ', True, INK), ('my team’s points minus the other team’s, per round', False, MUTE)]], 20)
 
 # 9
-s = page('EVALUATION', 'How sure are we?')
+s = page('EVALUATION', 'Sample sizes and confidence intervals')
 tb(s, M, 1.85, W - 2 * M, 0.9, '95% CI = mean ± 1.96 · SD / √n', 40, True, BLUE, C, MATH, italic=True)
 line(s, M, 2.95, W - M, 2.95)
-for i, (big, cap, sub) in enumerate([('20,000', 'rounds per comparison', '2,000 vs search, which is slow'),
-                                     ('35%', 'less variance', 'Paired deals. One round: SD 31'),
-                                     ('+3.08', 'smallest result', 'CI 1.9 to 4.3, zero is outside')]):
-    x = M + i * 4.1
-    tb(s, x, 3.35, 3.8, 1.0, big, 60, True, ACC)
-    tb(s, x, 4.6, 3.8, 0.5, cap, 24, True)
-    tb(s, x, 5.2, 3.8, 0.5, sub, 18, color=MUTE)
-    if i: line(s, x - 0.22, 3.4, x - 0.22, 5.7)
-foot(s, 'Test deals are never seen in training.')
+head(s, M, 3.2, 5.8, 'SAMPLE SIZE')
+bullets(s, M, 3.65, 5.8, ['20,000 rounds vs rule, random', '2,000 rounds vs search (slow)', 'Smallest: +3.08, CI 1.9 to 4.3'], 24, 11)
+line(s, 6.65, 3.2, 6.65, 5.6)
+head(s, 6.95, 3.2, 5.8, 'LESS CARD LUCK')
+bullets(s, 6.95, 3.65, 5.8, ['One round: SD about 31', 'Paired: 35% less variance', 'Test deals unseen in training'], 24, 11)
 
 # 10
-chart_slide('RESULTS', 'Learning curve', 'curve.png', '5k rounds', 'of self-play to pass the rule bot',
+chart_slide('RESULTS', 'Self-play passes the rule bot in 5k rounds', 'curve.png',
             ['Starts at −38 per round', 'Flat after about 20k', 'MC control noisier early'],
             'Each point: 2,000 paired deals vs the rule bot. First 200k of 1M rounds shown.')
 
-# 11
-s = page('RESULTS', 'RL matches search against the rule bot')
-table(s, 1.95, [(M, 3.6, L), (4.3, 2.8, C), (7.2, 2.8, C), (10.0, 2.7, C)], ['AGENT', 'VS RANDOM', 'VS RULE BOT', 'WIN % VS RULE'],
-      [(BASE, ['Rule bot', '+17.97 ± 0.33', '', ''], None, ''), (SEARCH, ['Search bot', '', '+10.66 ± 1.11', '62.0%'], None, ''),
-       (AGENT['mc'], ['MC control', '+24.55 ± 0.28', '+10.77 ± 0.35', '66.0%'], 0, ''),
-       (AGENT['sarsa'], ['SARSA', '+25.11 ± 0.28', '+10.75 ± 0.34', '66.5%'], 0, ''),
-       (AGENT['q'], ['Q-learning', '+24.02 ± 0.29', '+10.34 ± 0.35', '66.5%'], 0, '')], 0.72)
-foot(s, 'Points per round (team margin). ± is the 95% CI. 10,000 paired deals (search bot: 1,000).')
-
 # 12
-chart_slide('RESULTS', 'RL beats the search bot head-to-head', 'h2h.png', '+3 to +5', 'points per round over the search bot',
-            ['No CI includes 0', 'RL: one dot product', 'Search: 200 deals'], '1,000 paired deals never seen in training.')
+chart_slide('RESULTS', 'RL beats the search bot head-to-head', 'h2h.png',
+            ['Tied vs rule bot: about +10.5', 'Head-to-head: RL +3 to +5', 'No CI includes 0', 'RL move: one dot product', 'Search move: 200 deals'], '1,000 paired deals never seen in training.')
 
 # 13
-chart_slide('ANALYSIS', 'Testing the hypothesis', 'hyp.png', '+4.1 → −4.8', 'RL margin flips with RL rollouts',
-            ['Same search, 100 deals', 'Only rollouts change', 'Search misjudged others'],
-            '2,000 paired deals. With RL rollouts, search scores +13.6 vs the rule bot (was +10.1).', 44)
-
-# 14
-chart_slide('ANALYSIS', 'Which features matter?', 'abl.png', '+10.8 → +0.3', 'without the hand shape features',
-            ['Drop one group, retrain', 'Card memory: half the gain', 'Hand sizes: small'],
-            'SARSA, 1M rounds per model, 10,000 paired deals vs the rule bot.', 44)
+chart_slide('ANALYSIS', 'Search loses: its rollouts assume the rule bot', 'hyp.png',
+            ['Rollouts copy the rule bot', 'Test: roll out with RL', 'Same search, 100 deals', 'RL margin: +4.1 to −4.8'],
+            '2,000 paired deals. With RL rollouts, search scores +13.6 vs the rule bot (was +10.1).')
 
 # 15
-s = page('RESULTS', 'Full matches to 150 points')
+s = page('RESULTS', 'Linear RL wins 65 to 71% of matches vs search')
 table(s, 1.95, [(M, 4.4, L), (5.2, 3.6, C), (9.0, 3.6, C)], ['AGENT', 'VS RULE BOT', 'VS SEARCH BOT'],
       [(AGENT['mc'], ['MC control', '86.8% ± 1.8', '70.9% ± 2.8'], None, ''), (AGENT['sarsa'], ['SARSA', '86.1% ± 1.8', '67.8% ± 3.1'], None, ''),
        (AGENT['q'], ['Q-learning', '86.3% ± 1.8', '64.7% ± 3.1'], None, ''),
-       (AGENT['dqn'], ['DQN', '94.0% ± 1.2', '81.0% ± 2.5'], 1, '  (extension)')], 0.72)
-tb(s, M, 5.55, W - 2 * M, 0.5, [[('Small margins add up: ', True, INK), ('about 7 rounds per match', False, INK)]], 22)
+       (AGENT['dqn'], ['DQN', '94.0% ± 1.2', '81.0% ± 2.5'], None, '  (extension)')], 0.72)
+tb(s, M, 5.55, W - 2 * M, 0.5, [[('About 7 rounds per match: ', True, INK), ('a +3 to +5 edge per round adds up', False, INK)]], 22)
 foot(s, 'Match win rate, 95% CI. 2,000 matches vs rule bot, 1,000 vs search bot, teams swapped.')
 
 # 16
-chart_slide('EXTENSION', 'Deep Q-Network', 'dqn.png', '+16.4', 'vs the rule bot (linear: +10.8)',
-            ['MLP 79 → 64 → 64 → 1', 'Replay + target net', '+10.3 vs search bot', '+5.4 vs linear agent'],
-            '400k self-play rounds, about 100 min on one core. Curve: 2,000 pairs per point.')
+chart_slide('EXTENSION', 'DQN: +16.4 vs the rule bot', 'dqn.png',
+            ['MLP 79 → 64 → 64 → 1', 'Replay buffer, target net', 'Linear agents: +10.8', '+10.3 vs search bot', '+5.4 vs linear agent'],
+            '400k self-play rounds, about 100 min on one core (linear: 85 s). Curve: 2,000 pairs per point.')
+
+# 16b
+chart_slide('EXTENSION', 'DQN counts cards and saves the King', 'behavior.png',
+            ['Matches rule bot: 49%', 'Attacks kinds others lack', 'Keeps the King for later', 'Passes 28% of receives', 'Blocks 95% at 2 tiles left'],
+            '5,000 DQN self-play rounds on held-out deals, 59,403 decisions. Rule bot is asked for its move in the same state.')
 
 # 17
-chart_slide('EXTENSION', 'Learning the redeal choice: a bandit', 'fiveshi.png', '+1.8', 'per decision, LinUCB over search',
-            ['Partner has 5 Pawns', 'Arms: continue, redeal', 'Continuing costs 13', 'King in hand: continue'],
+chart_slide('EXTENSION', 'Learning the redeal choice: a bandit', 'fiveshi.png',
+            ['Partner declares 5 Pawns', 'Arms: continue or redeal', 'Context: hand, dealer seat', 'LinUCB beats search +1.8', 'King in hand: continue'],
             '10,000 held-out deals, DQN plays the round. 40k training draws, 3 seeds.')
 
 # 18
-s = page('SUMMARY', 'Results at a glance')
+s = page('SUMMARY', 'All results against their baselines')
 s.shapes.add_picture(IMG('overview.png'), Inches(M), Inches(1.82), width=Inches(W - 2 * M))
-foot(s, 'Average points gained over the baseline (0). One shared scale.')
+foot(s, 'Bars: average points gained over the baseline in each heading. Baseline = 0.')
 
 # 19
 s = page('SUMMARY', 'Conclusion')
-for i, t in enumerate(['Linear Q learns by self-play in about 20k rounds', 'Beats search by 3 to 5 per round, wins 65 to 71%',
-                       'Search loses: its rollouts assume the rule bot', 'DQN is stronger still: +16.4 vs the rule bot', 'LinUCB learns the five-Pawn redeal choice']):
+for i, t in enumerate(['Linear Q by self-play: +10.8 vs the rule bot', 'Beats search by 3 to 5 per round, wins 65 to 71%',
+                       'With RL rollouts, search goes from −4.1 to +4.8', 'DQN: +16.4 vs rule bot, +10.3 vs search', 'LinUCB redeal choice: +1.8 per decision over search']):
     y = 1.95 + i * 0.66
     tb(s, M, y, 0.7, 0.5, f'{i + 1:02d}', 24, True, ACC); tb(s, M + 0.8, y, 9.2, 0.5, t, 24)
 s.shapes.add_picture(IMG('qr.png'), Inches(10.95), Inches(1.95), height=Inches(1.75))
@@ -306,11 +291,42 @@ line(s, M, 5.45, W - M, 5.45)
 for y, k, v in [(5.7, 'LIMITS', 'Hand-made features, one bandit context, no tests vs humans'), (6.25, 'CODE', 'github.com/yehyu2004/pokemon-goita')]:
     tb(s, M, y + 0.05, 1.2, 0.3, k, 13, True, ACC, spc=180); tb(s, M + 1.3, y, 11, 0.4, v, 19)
 
+# backup 1
+s = page('BACKUP', 'RL matches search against the rule bot')
+table(s, 1.95, [(M, 3.6, L), (4.3, 2.8, C), (7.2, 2.8, C), (10.0, 2.7, C)], ['AGENT', 'VS RANDOM', 'VS RULE BOT', 'WIN % VS RULE'],
+      [(BASE, ['Rule bot', '+17.97 ± 0.33', '0 (itself)', '50% (itself)'], None, ''), (SEARCH, ['Search bot', '+25.66 ± 1.02', '+10.66 ± 1.11', '62.0%'], None, ''),
+       (AGENT['mc'], ['MC control', '+24.55 ± 0.28', '+10.77 ± 0.35', '66.0%'], 0, ''),
+       (AGENT['sarsa'], ['SARSA', '+25.11 ± 0.28', '+10.75 ± 0.34', '66.5%'], 0, ''),
+       (AGENT['q'], ['Q-learning', '+24.02 ± 0.29', '+10.34 ± 0.35', '66.5%'], 0, '')], 0.72)
+foot(s, 'Points per round (team margin). ± is the 95% CI. 10,000 paired deals (search bot: 1,000).')
+
+# backup 2
+chart_slide('BACKUP', 'Hand shape features carry most of the skill', 'abl.png',
+            ['Drop one group, retrain', 'Hand shape: my tiles left', 'Card memory: unseen tiles', 'Hand sizes: others’ tiles'],
+            'SARSA, 1M rounds per model, 10,000 paired deals vs the rule bot.')
+
+# backup 3
+s = page('BACKUP', 'Every agent against every other')
+names = ['Random', 'Rule bot', 'Search bot', 'MC control', 'SARSA', 'Q-learning', 'DQN']
+dots = [BASE, BASE, SEARCH, AGENT['mc'], AGENT['sarsa'], AGENT['q'], AGENT['dqn']]
+grid = [['+17.97'], ['+25.66', '+10.66'], ['+24.55', '+10.77', '+4.80'], ['+25.11', '+10.75', '+4.45', '−0.29'],
+        ['+24.02', '+10.34', '+3.08', '−0.87', '−1.41'], ['+30.07', '+16.43', '+10.28', '+5.37', '+4.89', '+6.27']]
+cx = lambda j: 3.2 + j * 1.6
+tb(s, M, 1.95, 2.5, 0.3, 'ROW VS COLUMN', 14, True, MUTE, spc=120)
+for j in range(6): tb(s, cx(j), 1.95, 1.5, 0.3, names[j].upper(), 13, True, MUTE, C, spc=80)
+line(s, M, 2.37, W - M, 2.37, INK, 1.25)
+for i, row in enumerate(grid):
+    y = 2.55 + i * 0.62
+    dot(s, M + 0.05, y + 0.11, 0.2, dots[i + 1]); tb(s, M + 0.42, y, 2.4, 0.4, names[i + 1], 22, True)
+    for j, v in enumerate(row): tb(s, cx(j), y, 1.5, 0.4, v, 22, align=C)
+    if i < 5: line(s, M, y + 0.52, W - M, y + 0.52)
+foot(s, 'Row agent’s points per round against the column agent. 10,000 paired deals (search bot: 1,000).')
+
 assert len(prs.slides) == TOTAL == len(NOTES)
 OUT = IMG('goita_rl_presentation.pptx')
 prs.save(OUT)
 bad = []
-out = [f'# Speaker script: {DECK}', '', 'Target: about 13 min talk + 4 min Q&A (17 min total).', '']
+out = [f'# Speaker script: {DECK}', '', 'Target: about 12.5 min talk + 4.5 min Q&A (17 min total). The last three slides are backup for Q&A.', '']
 for i, sl in enumerate(prs.slides, 1):
     nt = sl.notes_slide.notes_text_frame.text
     for t in [sh.text_frame.text for sh in sl.shapes if sh.has_text_frame] + [nt]:
