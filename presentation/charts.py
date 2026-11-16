@@ -14,7 +14,7 @@ COL = {'mc': '#F0883A', 'sarsa': '#3D85C6', 'q': '#4BA86B', 'dqn': '#8A5CC2'}
 NAME = {'mc': 'MC control', 'sarsa': 'SARSA', 'q': 'Q-learning', 'dqn': 'DQN'}
 
 plt.rcParams.update({
-    'font.family': 'Liberation Sans', 'font.size': 15, 'text.color': INK,
+    'font.family': 'Liberation Sans', 'font.size': 18, 'text.color': INK,
     'axes.labelcolor': MUTE, 'axes.edgecolor': INK, 'xtick.color': INK, 'ytick.color': INK,
     'axes.spines.top': False, 'axes.spines.right': False, 'axes.spines.left': False,
     'xtick.major.size': 0, 'ytick.major.size': 0, 'axes.axisbelow': True,
@@ -22,6 +22,7 @@ plt.rcParams.update({
 })
 SIZE = (6.7, 4.2)
 ERR = dict(ecolor=INK, elinewidth=1.4, capsize=5, capthick=1.4)
+SMALL, VAL = 18, 22  # smallest text and bar value labels, in points on the slide
 
 
 def save(fig, name):
@@ -64,11 +65,11 @@ def learning_curve():
         x, y = curve(f'early_{a}.curve.csv', 200000)
         ax.plot(x, y, color=COL[a], lw=2.4, label=NAME[a])
     value_axis(ax)
-    ax.text(198, 1.2, 'rule-based bot level', ha='right', va='bottom', color=MUTE, fontsize=14, style='italic')
+    ax.text(198, 1.2, 'rule-based bot level', ha='right', va='bottom', color=MUTE, fontsize=SMALL, style='italic')
     ax.set_xlabel('training rounds (thousands)')
-    ax.set_ylabel('points per round vs rule-based bot')
-    ax.set_ylim(-42, 16); ax.set_xlim(-4, 204)
-    ax.legend(loc='lower right', fontsize=15, bbox_to_anchor=(1, 0.08))
+    ax.set_ylabel('points per round')
+    ax.set_ylim(-42, 18); ax.set_xlim(-4, 204); ax.set_xticks([0, 50, 100, 150, 200])
+    ax.legend(loc='lower right', fontsize=SMALL, bbox_to_anchor=(1, 0.04))
     fig.tight_layout(); save(fig, 'curve.png')
 
 
@@ -79,11 +80,11 @@ def head_to_head():
     win = [RES[(AG(a), 'mc')]['roundWinRate'] for a in ags]
     ax.bar(range(3), m, yerr=e, color=[COL[a] for a in ags], width=0.62, error_kw=ERR)
     for i in range(3):
-        ax.text(i, m[i] + e[i] + 0.2, f'{m[i]:+.2f}', ha='center', va='bottom', fontsize=20, fontweight='bold')
+        ax.text(i, m[i] + e[i] + 0.2, f'{m[i]:+.2f}', ha='center', va='bottom', fontsize=VAL, fontweight='bold')
     ax.set_xticks(range(3))
-    ax.set_xticklabels([f'{NAME[a]}\nwins {w:.1%} of rounds' for a, w in zip(ags, win)], fontsize=14)
-    value_axis(ax); ax.set_ylim(0, 7.4); ax.set_yticks([0, 2, 4, 6])
-    ax.set_ylabel('points per round vs Monte Carlo search')
+    ax.set_xticklabels([f'{NAME[a]}\nwins {w:.1%}' for a, w in zip(ags, win)], fontsize=SMALL)
+    value_axis(ax); ax.set_ylim(0, 7.6); ax.set_yticks([0, 2, 4, 6])
+    ax.set_ylabel('points per round')
     fig.tight_layout(); save(fig, 'h2h.png')
 
 
@@ -93,14 +94,14 @@ def hypothesis():
     ax.bar([0, 1], [v[0] for v in vals], yerr=[v[1] for v in vals], color=[BASE, ACC], width=0.5, error_kw=ERR)
     for i, (m, e) in enumerate(vals):
         ax.text(i, m + (e + 0.3 if m > 0 else -e - 0.3), f'{m:+.2f}'.replace('-', '\u2212'), ha='center',
-                va='bottom' if m > 0 else 'top', fontsize=20, fontweight='bold')
-    ax.text(1.92, 0.3, 'RL ahead', color=MUTE, fontsize=14, style='italic', ha='right', va='bottom')
-    ax.text(1.92, -0.3, 'search ahead', color=MUTE, fontsize=14, style='italic', ha='right', va='top')
-    ax.set_xlim(-0.55, 1.95)
-    ax.set_xticks([0, 1]); ax.set_xticklabels(['Search with\nrule-based rollouts', 'Search with\nRL rollouts'], fontsize=15)
+                va='bottom' if m > 0 else 'top', fontsize=VAL, fontweight='bold')
+    ax.text(2.2, 0.3, 'RL ahead', color=MUTE, fontsize=SMALL, style='italic', ha='right', va='bottom')
+    ax.text(2.2, -0.3, 'search ahead', color=MUTE, fontsize=SMALL, style='italic', ha='right', va='top')
+    ax.set_xlim(-0.55, 2.22)
+    ax.set_xticks([0, 1]); ax.set_xticklabels(['Search with\nrule-based rollouts', 'Search with\nRL rollouts'], fontsize=SMALL)
     ax.xaxis.set_ticks_position('top'); ax.spines['bottom'].set_visible(False)
-    value_axis(ax); ax.set_ylim(-7.2, 6.6); ax.set_yticks([-5, 0, 5]); ax.set_yticklabels(['\u22125', '0', '+5'])
-    ax.set_ylabel('RL margin vs Monte Carlo search')
+    value_axis(ax); ax.set_ylim(-7.6, 7.0); ax.set_yticks([-5, 0, 5]); ax.set_yticklabels(['\u22125', '0', '+5'])
+    ax.set_ylabel('RL points per round')
     fig.tight_layout(); save(fig, 'hyp.png')
 
 
@@ -109,8 +110,8 @@ def hbars(names, vals, colors, xlabel, xmax, fname, fmt='{:+.2f}'):
     y = range(len(names))[::-1]
     ax.barh(list(y), [v[0] for v in vals], xerr=[v[1] for v in vals], color=colors, height=0.62, error_kw=ERR)
     for yi, (m, e) in zip(y, vals):
-        ax.text(m + e + xmax * 0.015, yi, fmt.format(m), va='center', fontsize=19, fontweight='bold')
-    ax.set_yticks(list(y)); ax.set_yticklabels(names, fontsize=16)
+        ax.text(m + e + xmax * 0.015, yi, fmt.format(m), va='center', fontsize=VAL, fontweight='bold')
+    ax.set_yticks(list(y)); ax.set_yticklabels(names, fontsize=SMALL)
     value_axis(ax, 'x'); ax.spines['bottom'].set_visible(False)
     ax.set_xlim(0, xmax); ax.set_xticks(range(0, int(xmax) + 1, 5)); ax.set_xlabel(xlabel)
     fig.tight_layout(); save(fig, fname)
@@ -119,7 +120,7 @@ def hbars(names, vals, colors, xlabel, xmax, fname, fmt='{:+.2f}'):
 def ablation():
     hbars(['All features', 'No hand sizes', 'No card memory', 'No hand shape'],
           [(10.75, 0.34), (8.53, 0.36), (4.64, 0.36), (0.25, 0.35)],
-          [COL['sarsa'], BASE, BASE, BASE], 'SARSA points per round vs rule-based bot', 13.6, 'abl.png')
+          [COL['sarsa'], BASE, BASE, BASE], 'SARSA points per round', 14.6, 'abl.png')
 
 
 def fiveshi_vals():
@@ -140,7 +141,7 @@ def fiveshi_vals():
 def fiveshi():
     v = fiveshi_vals(); half = [0.24, 0.78, 0.61, 0.68, 0.70]
     hbars([n for n, _, _ in v], [(m, h) for (_, m, _), h in zip(v, half)], [c for _, _, c in v],
-          'points per decision vs always continue', 18.8, 'fiveshi.png', '{:+.1f}')
+          'points vs always continue', 20.5, 'fiveshi.png', '{:+.1f}')
 
 
 def dqn_curve():
@@ -149,11 +150,11 @@ def dqn_curve():
     best = margin(AG('sarsa'), 'rule')
     ax.axhline(best, color=COL['sarsa'], lw=2, ls=(0, (5, 3)))
     ax.plot(x, y, color=COL['dqn'], lw=2.6, marker='o', ms=5)
-    ax.text(392, y[-1] + 1.6, 'DQN', color=COL['dqn'], fontsize=17, fontweight='bold', ha='right', va='bottom')
-    ax.text(392, best - 1.3, 'best linear agent (SARSA)', color=COL['sarsa'], fontsize=15, fontweight='bold', ha='right', va='top')
+    ax.text(392, y[-1] + 1.6, 'DQN', color=COL['dqn'], fontsize=20, fontweight='bold', ha='right', va='bottom')
+    ax.text(392, best - 1.6, 'best linear agent (SARSA)', color=COL['sarsa'], fontsize=SMALL, fontweight='bold', ha='right', va='top')
     value_axis(ax)
-    ax.set_xlabel('training rounds (thousands)'); ax.set_ylabel('points per round vs rule-based bot')
-    ax.set_ylim(-28, 22); ax.set_xlim(-8, 408)
+    ax.set_xlabel('training rounds (thousands)'); ax.set_ylabel('points per round')
+    ax.set_ylim(-28, 24); ax.set_xlim(-8, 408); ax.set_xticks([0, 100, 200, 300, 400])
     fig.tight_layout(); save(fig, 'dqn.png')
 
 
@@ -163,9 +164,9 @@ def behavior():
         m = re.match(r'\s*([\d.]+)%\s+([\d.]+)%\s+\d+\s+(.+)', l)
         if m:
             rows[m.group(3).strip()] = (float(m.group(1)), float(m.group(2)))
-    pick = [('Passes an opponent attack\nit could receive', 'opponent attacks, I can receive: passes'),
-            ('Receives with the King when\nonly the King can', 'opponent attacks, only my King can receive: uses King'),
-            ('Attacks with a kind\nnobody else can hold', 'attack, has a kind nobody else can hold: uses it'),
+    pick = [('Passes an attack\nit could receive', 'opponent attacks, I can receive: passes'),
+            ('Uses the King when\nonly it can receive', 'opponent attacks, only my King can receive: uses King'),
+            ('Attacks with a kind\nnobody else holds', 'attack, has a kind nobody else can hold: uses it'),
             ('Leaves the attack\nto the partner', 'partner attacks, I can receive: passes')]
     fig, ax = plt.subplots(figsize=SIZE)
     h = 0.36
@@ -173,12 +174,12 @@ def behavior():
         y = len(pick) - 1 - i
         for dy, v, col, name in [(h / 2, rows[key][0], COL['dqn'], 'DQN'), (-h / 2, rows[key][1], BASE, 'Rule-based bot')]:
             ax.barh(y + dy, v, height=h, color=col, label=name if i == 0 else None)
-            ax.text(v + 1.5, y + dy, f'{v:.0f}%', va='center', fontsize=16, fontweight='bold')
-    ax.set_yticks(range(len(pick))); ax.set_yticklabels([p[0] for p in pick][::-1], fontsize=14.5, linespacing=1.1)
+            ax.text(v + 1.5, y + dy, f'{v:.0f}%', va='center', fontsize=SMALL, fontweight='bold')
+    ax.set_yticks(range(len(pick))); ax.set_yticklabels([p[0] for p in pick][::-1], fontsize=SMALL, linespacing=1.05)
     value_axis(ax, 'x'); ax.spines['bottom'].set_visible(False)
-    ax.set_xlim(0, 118); ax.set_xticks([0, 25, 50, 75, 100]); ax.set_xticklabels(['0%', '25%', '50%', '75%', '100%'])
-    ax.set_xlabel('share of the times the situation comes up'); ax.set_ylim(-0.5, len(pick) - 0.5)
-    ax.legend(loc='lower right', fontsize=15, ncol=2, bbox_to_anchor=(1.0, 0.99), columnspacing=1.2, handlelength=1.2)
+    ax.set_xlim(0, 126); ax.set_xticks([0, 50, 100]); ax.set_xticklabels(['0%', '50%', '100%'])
+    ax.set_xlabel('share of such situations'); ax.set_ylim(-0.5, len(pick) - 0.5)
+    ax.legend(loc='lower right', fontsize=SMALL, ncol=2, bbox_to_anchor=(1.0, 0.99), columnspacing=1.2, handlelength=1.2)
     fig.tight_layout(); save(fig, 'behavior.png')
     print('behavior', {k: rows[k] for _, k in pick})
 
@@ -186,32 +187,27 @@ def behavior():
 def overview():
     groups = [
         ('vs rule-based bot', 'points per round',
-         [('Monte\nCarlo\nsearch', margin('mc', 'rule'), SEARCH)] + [(NAME[a].replace('MC ', 'MC\n'), margin(AG(a), 'rule'), COL[a]) for a in COL]),
+         [('Monte Carlo search', margin('mc', 'rule'), SEARCH)] + [(NAME[a], margin(AG(a), 'rule'), COL[a]) for a in COL]),
         ('vs Monte Carlo search', 'points per round',
-         [(NAME[a].replace('MC ', 'MC\n'), margin(AG(a), 'mc'), COL[a]) for a in COL]),
-        ('Five-Pawn choice', 'points per decision vs always continue',
-         [(n.replace(' ', '\n'), m, c) for n, m, c in fiveshi_vals()]),
+         [(NAME[a], margin(AG(a), 'mc'), COL[a]) for a in COL]),
+        ('Five-Pawn choice vs always continue', 'points per decision', fiveshi_vals()),
     ]
-    fig, ax = plt.subplots(figsize=(12.1, 4.6))
-    x = 0.0; ticks = []; labels = []; top = 21.5
+    fig, ax = plt.subplots(figsize=(12.1, 4.85))
+    y = 0.0; ticks = []; labels = []
     for gi, (title, unit, data) in enumerate(groups):
-        xs = []
+        t = ax.text(0.15, y, title, ha='left', va='center', fontsize=19, fontweight='bold')
+        ax.annotate(unit, xy=(1, 0.5), xycoords=t, xytext=(10, 0), textcoords='offset points', va='center', fontsize=SMALL, color=MUTE)
+        y -= 1
         for n, v, c in data:
-            ax.bar(x, v, color=c, width=0.7)
-            ax.text(x, v + 0.3, f'{v:+.1f}', ha='center', va='bottom', fontsize=17, fontweight='bold')
-            ticks.append(x); labels.append(n); xs.append(x); x += 1
-        mid = (xs[0] + xs[-1]) / 2
-        ax.text(mid, top, title, ha='center', va='bottom', fontsize=20, fontweight='bold')
-        ax.text(mid, top - 0.25, unit, ha='center', va='top', fontsize=15, color=MUTE)
-        if gi < len(groups) - 1:
-            ax.plot([x - 0.15, x - 0.15], [0, top + 1.6], color=GRID, lw=1.5, clip_on=False)
-            x += 0.55
-    ax.set_yticks([0, 5, 10, 15]); ax.set_yticklabels(['0', '+5', '+10', '+15'], fontsize=13, color=MUTE)
-    value_axis(ax); ax.spines['bottom'].set_visible(False)
-    ax.set_xticks(ticks); ax.set_xticklabels(labels, fontsize=13, linespacing=1.05)
-    ax.tick_params(axis='x', pad=6)
-    ax.set_ylim(0, top + 1.8); ax.set_xlim(-0.5, x - 0.5)
-    fig.tight_layout(pad=0.3); save(fig, 'overview.png')
+            ax.barh(y, v, color=c, height=0.7)
+            ax.text(v + 0.2, y, f'{v:+.1f}', ha='left', va='center', fontsize=SMALL, fontweight='bold')
+            ticks.append(y); labels.append(n); y -= 1
+        y -= 0.35
+    ax.axvline(0, color=INK, lw=1.2)
+    for s in ['bottom']: ax.spines[s].set_visible(False)
+    ax.set_xticks([]); ax.set_yticks(ticks); ax.set_yticklabels(labels, fontsize=SMALL)
+    ax.set_xlim(0, 18.2); ax.set_ylim(y + 0.75, 0.6)
+    fig.tight_layout(pad=0.2); save(fig, 'overview.png')
     for title, _, data in groups:
         print(title, [(n.replace('\n', ' '), round(v, 2)) for n, v, _ in data])
 
