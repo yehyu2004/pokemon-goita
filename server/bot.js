@@ -137,6 +137,13 @@ function botAction(game, seat, opts = {}) {
     if (!fixedSamples && samples >= 6 && performance.now() - start >= 120) break;
   }
 
+  if (opts.stats) {
+    opts.stats.samples = samples;
+    opts.stats.candidates = candidates.map((c, i) => ({
+      action: c.action, mean: totals[i].count ? totals[i].sum / totals[i].count : null,
+    }));
+  }
+
   let bestIndex = 0;
   let bestMean = -Infinity;
   for (let i = 0; i < candidates.length; i++) {

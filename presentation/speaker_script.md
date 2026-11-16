@@ -1,6 +1,6 @@
 # Speaker script: Learning to Play Goita with Reinforcement Learning
 
-Target: about 12.5 min talk + 4.5 min Q&A (17 min total). The last three slides are backup for Q&A.
+Target: about 12.5 min talk + 4.5 min Q&A (17 min total). The last five slides are backup for Q&A.
 
 ## Slide 1: Title
 
@@ -163,3 +163,18 @@ The number of tiles each other player has left helps a little, about 2 points pe
 This is every pairing. Each number is the row agent's average margin per round against the column agent.
 The three linear agents are within 1.5 points of each other, and SARSA against Monte Carlo control is minus 0.3 plus or minus 0.3, so I cannot rank them.
 DQN beats every other agent, by 5 to 6 points against the linear agents and 10 against the Monte Carlo search bot.
+
+## Slide 22: How Monte Carlo search picks a move
+
+(backup, only if asked)
+This is how the game CPU decides. It sees only its own hand and the face-up tiles. It deals the unseen tiles to the other three players at random, tries every legal move, and finishes the round with every player following the rule-based bot. It repeats this for up to 200 random deals and plays the move with the best average margin.
+The table is the same position as slide 6. The search prefers Ponyta face-down and Pidgey face-up, while the linear agent prefers Pidgey and Charizard. Both put the moves that hide the King last.
+It does not learn: the next game it starts from zero again.
+
+## Slide 23: What each algorithm uses as its target
+
+(backup, only if asked)
+This shows where each algorithm reads its target on one round. The other players act between my move and my next move.
+Monte Carlo control waits until the round ends and uses the final margin G for every move I made.
+SARSA updates at my next move, using the Q value of the move I actually play there. Q-learning also updates at my next move, but uses the highest Q value among my legal moves.
+For my last move of the round, all three use G.

@@ -18,7 +18,7 @@ ACC, BLUE, BASE, SEARCH = rgb('E0483C'), rgb('2F6FB3'), rgb('CFC3B2'), rgb('7A6F
 AGENT = {'mc': rgb('F0883A'), 'sarsa': rgb('3D85C6'), 'q': rgb('4BA86B'), 'dqn': rgb('8A5CC2')}
 FONT, MATH = 'Arial', 'Times New Roman'
 L, C, RT = PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.RIGHT
-W, H, M, MAIN, TOTAL = 13.333, 7.5, 0.6, 18, 21
+W, H, M, MAIN, TOTAL = 13.333, 7.5, 0.6, 18, 23
 DECK = 'Learning to Play Goita with Reinforcement Learning'
 MASCOT = {'MOTIVATION': '25', 'THE GAME': '16', 'PROBLEM': '77', 'METHOD': '26', 'EVALUATION': '19',
           'RESULTS': '6', 'ANALYSIS': '149', 'EXTENSION': '151', 'SUMMARY': '150', 'BACKUP': '19'}
@@ -54,6 +54,13 @@ def bullets(s, x, y, w, items, size=24, gap=13):
 def line(s, x1, y1, x2, y2, color=RULE, w=1):
     c = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
     c.line.color.rgb = color; c.line.width = Pt(w)
+    c._element.spPr.append(c._element.makeelement(qn('a:effectLst'), {}))
+
+
+def arrow(s, x1, y1, x2, y2, color=MUTE, w=1.5):
+    c = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+    c.line.color.rgb = color; c.line.width = Pt(w)
+    ln = c.line._get_or_add_ln(); ln.append(ln.makeelement(qn('a:tailEnd'), {'type': 'triangle'}))
     c._element.spPr.append(c._element.makeelement(qn('a:effectLst'), {}))
 
 
@@ -217,7 +224,7 @@ foot(s, '1,000,000 self-play rounds each, about 85 s per run.')
 s = page('EVALUATION', 'Baselines and evaluation')
 head(s, M, 1.95, 5.8, 'OPPONENTS')
 for i, (col, b, r) in enumerate([(BASE, 'Random', 'uniform over the legal moves'), (BASE, 'Rule-based bot', 'fixed hand-written rules'),
-                                 (SEARCH, 'Monte Carlo search bot', 'game CPU: simulates 200 deals per move, no learning')]):
+                                 (SEARCH, 'Monte Carlo search bot', 'game CPU: up to 200 deals per move, no learning')]):
     y = 2.45 + i * 0.98
     dot(s, M + 0.03, y + 0.1, 0.22, col); tb(s, M + 0.45, y, 6.4, 0.4, b, 24, True); tb(s, M + 0.45, y + 0.45, 6.4, 0.35, r, 18, color=MUTE)
 line(s, 7.7, 1.95, 7.7, 5.25)
@@ -243,7 +250,7 @@ chart_slide('RESULTS', 'Passes the rule-based bot in 5k rounds', 'curve.png',
 
 # 12
 chart_slide('RESULTS', 'RL beats Monte Carlo search head-to-head', 'h2h.png',
-            ['Tied vs rule-based bot: +10.5', 'Head-to-head: RL +3 to +5', 'No CI includes 0', 'RL move: one dot product', 'Search move: 200 deals'], '1,000 paired deals never seen in training.')
+            ['Tied vs rule-based bot: +10.5', 'Head-to-head: RL +3 to +5', 'No CI includes 0', 'RL move: one dot product', 'Search move: up to 200 deals'], '1,000 paired deals never seen in training.')
 
 # 13
 chart_slide('ANALYSIS', 'Search loses: rollouts assume rule-based play', 'hyp.png',
@@ -323,11 +330,61 @@ for i, row in enumerate(grid):
     if i < 5: line(s, M, y + 0.52, W - M, y + 0.52)
 foot(s, 'Row agent’s points per round against the column agent. 10,000 paired deals (Monte Carlo search: 1,000).')
 
+# backup 4
+s = page('BACKUP', 'How Monte Carlo search picks a move')
+steps = [('See', ['My hand and the', 'face-up tiles']), ('Guess', ['Deal the unseen tiles', 'to the other three']),
+         ('Simulate', ['Try each legal move,', 'then rule-based play']), ('Average', ['Up to 200 guesses,', 'play the best mean'])]
+for i, (t, d) in enumerate(steps):
+    x = M + i * 3.1
+    tb(s, x, 1.9, 2.7, 0.45, [[(f'{i + 1}  ', True, ACC), (t, True, INK)]], 24)
+    tb(s, x, 2.45, 2.75, 0.8, d, 18, color=MUTE, gap=2)
+    if i: arrow(s, x - 0.42, 2.14, x - 0.12, 2.14)
+line(s, M, 3.45, W - M, 3.45)
+for i, n in enumerate(['16', '16', '16', '77', '6', '150']):
+    s.shapes.add_picture(TILE(n), Inches(M - 0.05 + i * 0.8), Inches(3.7), height=Inches(0.95))
+tb(s, M, 4.75, 4.9, 0.6, ['Same position as slide 6.', 'Linear RL plays Pidgey, Charizard there.'], 16, color=MUTE, gap=3)
+x0, x1, x2, xr = 6.0, 8.5, 10.2, W - M
+for x, w, t, al in [(x0, 2.4, 'FACE-DOWN', L), (x1, 2.4, 'FACE-UP', L), (x2, xr - x2, 'MEAN OF 200 DEALS', RT)]:
+    tb(s, x, 3.7, w, 0.3, t, 14, True, MUTE, al, spc=120)
+line(s, x0, 4.1, xr, 4.1, INK, 1.25)
+for j, (d, dn, u, un, v) in enumerate([('77', 'Ponyta', '16', 'Pidgey', '+15.7'), ('16', 'Pidgey', '16', 'Pidgey', '+8.0'),
+                                      ('16', 'Pidgey', '6', 'Charizard', '+1.0'), ('150', 'Mewtwo', '77', 'Ponyta', '−6.6')]):
+    y = 4.22 + j * 0.56; best = j == 0; col = ACC if best else INK
+    for x, n, t in [(x0, d, dn), (x1, u, un)]:
+        s.shapes.add_picture(SPRITE(n), Inches(x), Inches(y - 0.02), height=Inches(0.44))
+        tb(s, x + 0.58, y + 0.03, 1.8, 0.4, t, 21, best, col)
+    tb(s, x2, y + 0.03, xr - x2, 0.4, v, 21, best, col, RT)
+    if j < 3: line(s, x0, y + 0.5, xr, y + 0.5)
+foot(s, 'Mean team margin over 200 sampled deals, rule-based rollouts. Top row: the move it plays.')
+
+# backup 5
+s = page('BACKUP', 'What each algorithm uses as its target')
+xa, xb, xe, ty = 3.6, 7.6, 12.3, 2.75
+line(s, xa, ty, xe, ty, MUTE, 1.5)
+for x, lab, col, d in [(xa, 'My move (s, a)', INK, 0.24), (xb, 'My next move (s′)', INK, 0.24), (xe, 'Round ends: G', ACC, 0.24)]:
+    dot(s, x - d / 2, ty - d / 2, d, col)
+    tb(s, x - 1.6 if x < xe else xe - 2.9, ty - 0.62, 3.2 if x < xe else 3.05, 0.35, lab, 18, True, col, C if x < xe else RT)
+for x in [4.6, 5.6, 6.6, 8.75, 9.9, 11.05]: dot(s, x - 0.07, ty - 0.07, 0.14, BASE)
+tb(s, 4.6, ty + 0.14, 2.0, 0.3, 'other players', 14, color=MUTE, align=C)
+tb(s, 8.75, ty + 0.14, 2.3, 0.3, 'rest of the round', 14, color=MUTE, align=C)
+tb(s, M, ty - 0.17, 2.6, 0.35, 'ONE ROUND', 14, True, ACC, spc=180)
+for x in [xb, xe]: line(s, x, ty + 0.12, x, 6.25)
+for i, (a, name, end, t, desc) in enumerate([
+        ('mc', 'MC control', xe, [('target = G', True, INK)], 'the final margin'),
+        ('sarsa', 'SARSA', xb, [('target = Q(s′, a′)', True, INK)], 'the move I play next'),
+        ('q', 'Q-learning', xb, [('target = max', True, INK), ('a', True, INK, -25000), (' Q(s′, a)', True, INK)], 'my best legal move')]):
+    y = 3.75 + i * 0.95
+    dot(s, M, y - 0.11, 0.22, AGENT[a]); tb(s, M + 0.38, y - 0.2, 2.5, 0.4, name, 22, True)
+    line(s, xa, y, end, y, AGENT[a], 4); dot(s, end - 0.1, y - 0.1, 0.2, AGENT[a]); dot(s, xa - 0.1, y - 0.1, 0.2, AGENT[a])
+    tb(s, xa, y + 0.14, 3.6, 0.4, [t], 22, font=MATH, italic=True)
+    tb(s, M + 0.38, y + 0.2, 2.6, 0.3, desc, 16, color=MUTE)
+foot(s, 'Each bar ends where the target is read. Last move of the round: all three use G.')
+
 assert len(prs.slides) == TOTAL == len(NOTES)
 OUT = IMG('goita_rl_presentation.pptx')
 prs.save(OUT)
 bad = []
-out = [f'# Speaker script: {DECK}', '', 'Target: about 12.5 min talk + 4.5 min Q&A (17 min total). The last three slides are backup for Q&A.', '']
+out = [f'# Speaker script: {DECK}', '', 'Target: about 12.5 min talk + 4.5 min Q&A (17 min total). The last five slides are backup for Q&A.', '']
 for i, sl in enumerate(prs.slides, 1):
     nt = sl.notes_slide.notes_text_frame.text
     for t in [sh.text_frame.text for sh in sl.shapes if sh.has_text_frame] + [nt]:

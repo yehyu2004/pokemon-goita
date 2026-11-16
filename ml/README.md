@@ -193,3 +193,13 @@ node ml/behavior.js --agent dqn:ml/runs/dqn.json --rounds 5000 > ml/runs/logs/be
 ```
 
 Output: [`behavior_dqn.log`](runs/logs/behavior_dqn.log). Columns are the agent's rate, the rule bot's rate, and the number of times the situation came up.
+
+## Example Monte Carlo search values
+
+Same position as the example Q values. `Math.random` is seeded, the search bot samples 200 deals, and the script prints its mean margin for each legal move next to the SARSA Q value. `server/bot.js` fills `opts.stats` with these means when the caller passes it.
+
+```sh
+node ml/example_search.js > ml/runs/logs/example_search.log
+```
+
+Output: [`example_search.log`](runs/logs/example_search.log).
